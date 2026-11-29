@@ -52,6 +52,7 @@ import {
   MAX_SEO_KEYWORDS,
   parseSeoKeywords,
 } from '@/src/utils/naverSeoGenerator';
+import { generateGalleryPostSlug } from '@/src/utils/urlSlugs';
 
 interface GalleryPostModalProps {
   isOpen: boolean;
@@ -472,9 +473,26 @@ export const GalleryPostModal: React.FC<GalleryPostModalProps> = ({
     });
 
     const resolvedId = editingPost?.id || draftPostId || `post-${Date.now()}`;
+    const existingSlugs = (siteData?.gallery?.posts ?? [])
+      .filter((p) => p.id !== resolvedId)
+      .map((p) => p.slug || '')
+      .filter(Boolean);
+    const resolvedSlug =
+      editingPost?.slug?.trim() ||
+      generateGalleryPostSlug(
+        {
+          id: resolvedId,
+          region: region.trim() || '서울·수도권',
+          category,
+          title: title.trim(),
+          date: date.trim(),
+        },
+        existingSlugs
+      );
 
     return {
       id: resolvedId,
+      slug: resolvedSlug,
       title: title.trim(),
       category,
       region: region.trim() || '서울·수도권',

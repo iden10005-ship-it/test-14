@@ -2,8 +2,14 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { PageRoute, SiteData } from '../src/types/clearworks.ts';
 import { parseSeoKeywords } from '../src/utils/naverSeoGenerator.ts';
+import { buildPrerenderBodyHtml } from '../src/utils/prerenderHtml.ts';
 import { resolveSeoForRoute } from '../src/utils/seo.ts';
 import { normalizeBaseUrl } from '../src/utils/sitemap.ts';
+import {
+  getGalleryPostSlug,
+  getRegionSlug,
+  getServiceSlug,
+} from '../src/utils/urlSlugs.ts';
 
 const ROOT_DIR = process.cwd();
 const SITE_CONTENT_PATH = path.resolve(ROOT_DIR, 'src/data/siteContent.json');
@@ -22,11 +28,71 @@ function escapeHtmlText(str: string): string {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+function safeJsonLdStringify(obj: unknown): string {
+  return JSON.stringify(obj).replace(/<\//g, '<\\/');
+}
+
 function toAbsoluteUrl(urlOrPath: string, baseUrl: string): string {
   const trimmed = urlOrPath.trim();
   if (!trimmed) return '';
   if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('data:')) return trimmed;
   return `${baseUrl.replace(/\/+$/, '')}/${trimmed.replace(/^\/+/, '')}`;
+}
+
+function buildSyncedBusinessJsonLd(siteData: SiteData, baseUrl: string): Record<string, unknown> {
+  const { company, services, reviews } = siteData;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'HomeAndConstructionBusiness',
+    name: company.name,
+    url: baseUrl,
+    description:
+      siteData.seo?.pages?.home?.description ||
+      `${company.region} 아파트·상가·빌딩 유리창청소와 건물 외벽청소 전문 ${company.name}.`,
+    telephone: company.phone,
+    priceRange: '₩₩',
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: company.address,
+      addressCountry: 'KR',
+    },
+    areaServed: [
+      { '@type': 'City', name: '서울특별시' },
+      { '@type': 'State', name: '경기도' },
+      { '@type': 'City', name: '인천광역시' },
+    ],
+    aggregateRating: {
+      '@type': 'AggregateRating',
+      ratingValue: '4.9',
+      reviewCount: String(Math.max(reviews?.items?.length ?? 0, 2500)),
+    },
+    hasOfferCatalog: {
+      '@type': 'OfferCatalog',
+      name: `${company.name} 전문 서비스`,
+      itemListElement: services.items.map((srv) => ({
+        '@type': 'Offer',
+        itemOffered: {
+          '@type': 'Service',
+          name: srv.title,
+        },
+      })),
+    },
+  };
+}
+
+function buildSyncedFaqJsonLd(siteData: SiteData): Record<string, unknown> {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: (siteData.faq?.items ?? []).map((item) => ({
+      '@type': 'Question',
+      name: item.question,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer,
+      },
+    })),
+  };
 }
 
 function injectPageSeoHtml(
@@ -43,35 +109,56 @@ function injectPageSeoHtml(
   const ogImageAbs = meta.ogImage ? toAbsoluteUrl(meta.ogImage, baseUrl) : '';
 
   let html = templateHtml;
-  html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtmlText(meta.title)}</title>`);
+  html = html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escapeHtmlText(meta.title)}</title>`);
   html = html.replace(
     /<meta\s+name="description"[\s\S]*?\/>/,
-    `<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`
+    () => `<meta name="description" content="${escapeHtmlAttr(meta.description)}" />`
   );
   html = html.replace(
     /<meta\s+name="keywords"[\s\S]*?\/>/,
-    `<meta name="keywords" content="${escapeHtmlAttr(meta.keywords)}" />`
+    () => `<meta name="keywords" content="${escapeHtmlAttr(meta.keywords)}" />`
+  );
+  html = html.replace(
+    /<meta\s+name="robots"[\s\S]*?\/>/,
+    () =>
+      `<meta name="robots" content="${escapeHtmlAttr(
+        meta.robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+      )}" />`
   );
   html = html.replace(
     /<meta\s+property="og:type"[\s\S]*?\/>/,
-    `<meta property="og:type" content="${escapeHtmlAttr(meta.ogType)}" />`
+    () => `<meta property="og:type" content="${escapeHtmlAttr(meta.ogType)}" />`
   );
   html = html.replace(
     /<meta\s+property="og:title"[\s\S]*?\/>/,
-    `<meta property="og:title" content="${escapeHtmlAttr(meta.ogTitle)}" />`
+    () => `<meta property="og:title" content="${escapeHtmlAttr(meta.ogTitle)}" />`
   );
   html = html.replace(
     /<meta\s+property="og:description"[\s\S]*?\/>/,
-    `<meta property="og:description" content="${escapeHtmlAttr(meta.ogDescription)}" />`
+    () => `<meta property="og:description" content="${escapeHtmlAttr(meta.ogDescription)}" />`
   );
   html = html.replace(
     /<meta\s+name="twitter:title"[\s\S]*?\/>/,
-    `<meta name="twitter:title" content="${escapeHtmlAttr(meta.ogTitle)}" />`
+    () => `<meta name="twitter:title" content="${escapeHtmlAttr(meta.ogTitle)}" />`
   );
   html = html.replace(
     /<meta\s+name="twitter:description"[\s\S]*?\/>/,
-    `<meta name="twitter:description" content="${escapeHtmlAttr(meta.ogDescription)}" />`
+    () => `<meta name="twitter:description" content="${escapeHtmlAttr(meta.ogDescription)}" />`
   );
+
+  // Sync static business & FAQ JSON-LD blocks directly from siteContent.json
+  const businessLd = buildSyncedBusinessJsonLd(siteData, baseUrl);
+  html = html.replace(
+    /<script[^>]*id="ld-business"[^>]*>[\s\S]*?<\/script>/,
+    () => `<script type="application/ld+json" id="ld-business">${safeJsonLdStringify(businessLd)}</script>`
+  );
+  if ((siteData.faq?.items ?? []).length > 0) {
+    const faqLd = buildSyncedFaqJsonLd(siteData);
+    html = html.replace(
+      /<script[^>]*id="ld-faq"[^>]*>[\s\S]*?<\/script>/,
+      () => `<script type="application/ld+json" id="ld-faq">${safeJsonLdStringify(faqLd)}</script>`
+    );
+  }
 
   // Remove old canonical / og:url / og:image / twitter:image / geo tags if present
   html = html.replace(/\s*<link\s+rel="canonical"[^>]*>/g, '');
@@ -101,7 +188,7 @@ function injectPageSeoHtml(
     ogImageAbs ? `<meta name="twitter:image" content="${escapeHtmlAttr(ogImageAbs)}" />` : '',
     ...articleTags,
     meta.jsonLd
-      ? `<script type="application/ld+json" id="ld-dynamic">${JSON.stringify(
+      ? `<script type="application/ld+json" id="ld-dynamic">${safeJsonLdStringify(
           '@graph' in meta.jsonLd
             ? meta.jsonLd
             : {
@@ -114,7 +201,14 @@ function injectPageSeoHtml(
     .filter(Boolean)
     .join('\n    ');
 
-  html = html.replace('</head>', `    ${extraHeadTags}\n  </head>`);
+  html = html.replace('</head>', () => `    ${extraHeadTags}\n  </head>`);
+
+  // Inject full semantic prerendered HTML into #root for Naver Yeti & Googlebot crawlers
+  const bodyHtml = buildPrerenderBodyHtml(route, siteData, meta);
+  html = html.replace(
+    /<div\s+id="root"[^>]*>[\s\S]*?<\/div>/,
+    () => `<div id="root">${bodyHtml}</div>`
+  );
 
   return html;
 }
@@ -147,8 +241,8 @@ async function main() {
     siteUrl: baseUrl,
   };
 
-  // Keep #root empty across ALL routes so human visitors never see unstyled fallback text
-  // flash before React mounts, while preserving route-specific <head> SEO tags and JSON-LD.
+  // Pre-render full semantic HTML (<h1>, copy, local cases/reviews, <a> links, <img> alt)
+  // inside #root for every route so Naver Yeti & Googlebot index complete content pre-JS.
 
   // 1. /gallery
   await writeStaticRoute(
@@ -160,10 +254,11 @@ async function main() {
     })
   );
 
-  // 2. Every /gallery/<postId> blog post
+  // 2. Every /gallery/<postSlug> blog post
   for (const post of siteData.gallery.posts) {
+    const postSlug = getGalleryPostSlug(post.id, siteData.gallery.posts);
     await writeStaticRoute(
-      path.join('gallery', post.id),
+      path.join('gallery', postSlug),
       injectPageSeoHtml(templateHtml, {
         baseUrl,
         route: { type: 'gallery_detail', postId: post.id },
@@ -172,10 +267,11 @@ async function main() {
     );
   }
 
-  // 3. /service/<serviceId>
+  // 3. /service/<serviceSlug>
   for (const srv of siteData.services.items) {
+    const srvSlug = getServiceSlug(srv.id, siteData.services.items);
     await writeStaticRoute(
-      path.join('service', srv.id),
+      path.join('service', srvSlug),
       injectPageSeoHtml(templateHtml, {
         baseUrl,
         route: { type: 'service', serviceId: srv.id },
@@ -184,10 +280,11 @@ async function main() {
     );
   }
 
-  // 4. /region/<regionName>
+  // 4. /region/<regionSlug>
   for (const regionName of siteData.regions.list) {
+    const regionSlug = getRegionSlug(regionName);
     await writeStaticRoute(
-      path.join('region', regionName),
+      path.join('region', regionSlug),
       injectPageSeoHtml(templateHtml, {
         baseUrl,
         route: { type: 'region', regionName },
@@ -196,14 +293,16 @@ async function main() {
     );
   }
 
-  // 5. Every /region/<regionName>/service/<serviceId> matrix landing page
+  // 5. Every /region/<regionSlug>/<serviceSlug> matrix landing page
   let matrixCount = 0;
   for (const regionName of siteData.regions.list) {
+    const regionSlug = getRegionSlug(regionName);
     await Promise.all(
       siteData.services.items.map(async (srv) => {
         matrixCount += 1;
+        const srvSlug = getServiceSlug(srv.id, siteData.services.items);
         await writeStaticRoute(
-          path.join('region', regionName, 'service', srv.id),
+          path.join('region', regionSlug, srvSlug),
           injectPageSeoHtml(templateHtml, {
             baseUrl,
             route: { type: 'matrix', regionName, serviceId: srv.id },

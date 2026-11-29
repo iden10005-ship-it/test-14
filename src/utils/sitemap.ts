@@ -1,4 +1,13 @@
 import type { SiteData } from '../types/clearworks.ts';
+import { buildCanonicalRoutePath } from './urlSlugs.ts';
+
+function isRegionEnabledForSitemap(region: string, siteData: SiteData): boolean {
+  const allowlist = siteData.seo?.indexedRegions;
+  if (Array.isArray(allowlist)) {
+    return allowlist.includes(region);
+  }
+  return Boolean(siteData.regions?.details?.[region]);
+}
 
 export type SitemapChangeFreq =
   | 'always'
@@ -56,7 +65,7 @@ export function buildSitemapEntries(
 ): SitemapUrlEntry[] {
   const baseUrl = normalizeBaseUrl(options.baseUrl ?? siteData.siteUrl);
   const defaultLastmod = options.lastmod ?? new Date().toISOString().slice(0, 10);
-  const includeMatrix = options.includeMatrix ?? true;
+  const includeMatrix = options.includeMatrix ?? (siteData.seo?.includeMatrixInSitemap ?? true);
   const prefix = options.useHashRouting ? '/#' : '';
 
   const entries: SitemapUrlEntry[] = [];
@@ -86,8 +95,12 @@ export function buildSitemapEntries(
 
   // 3. Individual gallery field log pages (Blog-style SEO priority)
   for (const post of siteData.gallery.posts) {
+    const postPath = buildCanonicalRoutePath(
+      { type: 'gallery_detail', postId: post.id },
+      siteData
+    );
     pushEntry({
-      loc: `${baseUrl}${prefix}/gallery/${encodeURIComponent(post.id)}`,
+      loc: `${baseUrl}${prefix}${postPath}`,
       lastmod: formatPostLastmod(post.date, defaultLastmod),
       changefreq: 'monthly',
       priority: '0.9',
@@ -96,30 +109,45 @@ export function buildSitemapEntries(
 
   // 4. Individual service detail pages
   for (const service of siteData.services.items) {
+    const servicePath = buildCanonicalRoutePath(
+      { type: 'service', serviceId: service.id },
+      siteData
+    );
     pushEntry({
-      loc: `${baseUrl}${prefix}/service/${encodeURIComponent(service.id)}`,
+      loc: `${baseUrl}${prefix}${servicePath}`,
       lastmod: defaultLastmod,
       changefreq: 'monthly',
       priority: '0.9',
     });
   }
 
-  // 5. Regional SEO landing pages
-  for (const region of siteData.regions.list) {
+  // 5. Indexed regional SEO landing pages only (prevents doorway/thin-page indexing)
+  const indexedRegions = siteData.regions.list.filter((region) =>
+    isRegionEnabledForSitemap(region, siteData)
+  );
+  for (const region of indexedRegions) {
+    const regionPath = buildCanonicalRoutePath(
+      { type: 'region', regionName: region },
+      siteData
+    );
     pushEntry({
-      loc: `${baseUrl}${prefix}/region/${encodeURIComponent(region)}`,
+      loc: `${baseUrl}${prefix}${regionPath}`,
       lastmod: defaultLastmod,
       changefreq: 'monthly',
       priority: '0.7',
     });
   }
 
-  // 6. Region x Service combination pages
+  // 6. Region x Service combination pages (disabled by default until explicitly enabled)
   if (includeMatrix) {
-    for (const region of siteData.regions.list) {
+    for (const region of indexedRegions) {
       for (const service of siteData.services.items) {
+        const matrixPath = buildCanonicalRoutePath(
+          { type: 'matrix', regionName: region, serviceId: service.id },
+          siteData
+        );
         pushEntry({
-          loc: `${baseUrl}${prefix}/region/${encodeURIComponent(region)}/service/${encodeURIComponent(service.id)}`,
+          loc: `${baseUrl}${prefix}${matrixPath}`,
           lastmod: defaultLastmod,
           changefreq: 'monthly',
           priority: '0.6',

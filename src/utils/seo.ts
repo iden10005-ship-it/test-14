@@ -7,6 +7,12 @@ import type {
   SiteData,
 } from '../types/clearworks.ts';
 import { generateNaverSeoFromPost, parseSeoKeywords } from './naverSeoGenerator.ts';
+import {
+  buildCanonicalRoutePath,
+  resolveGalleryPostIdFromSlug,
+  resolveRegionNameFromSlug,
+  resolveServiceIdFromSlug,
+} from './urlSlugs.ts';
 
 export const DEFAULT_HOME_KEYWORDS =
   '유리창청소, 아파트외창청소, 외벽청소, 상가유리창청소, 빌딩외벽청소, 고층유리창청소, 서울유리창청소, 경기유리창청소, 인천유리창청소, 창틀청소, 유리발수코팅, 어닝청소, 클리어웍스, 서울 건물 외벽청소 업체, 수도권 상가 유리창청소, 경기 아파트 외창청소 업체, 빌딩 외벽 고압세척, 상가 간판 어닝청소, 매장 유리 시트지 제거, 아파트 외창청소 비용 견적, 상가 유리창 정기청소 비용, 건물 외벽청소 견적 문의, 클리어웍스 유리창청소 후기';
@@ -16,6 +22,7 @@ export interface ResolvedSeoMeta {
   title: string;
   description: string;
   keywords: string;
+  robots?: string;
   ogType: 'website' | 'article';
   ogTitle: string;
   ogDescription: string;
@@ -25,6 +32,33 @@ export interface ResolvedSeoMeta {
   routeHash: string;
   routePath: string;
   jsonLd: Record<string, unknown> | null;
+}
+
+export const DEFAULT_INDEX_ROBOTS =
+  'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+export const NOINDEX_FOLLOW_ROBOTS = 'noindex, follow';
+
+export function isRegionIndexed(regionName: string, siteData: SiteData = INITIAL_SITE_DATA): boolean {
+  const clean = regionName.trim();
+  if (!clean) return false;
+  const allowlist = siteData.seo?.indexedRegions;
+  if (Array.isArray(allowlist)) {
+    return allowlist.includes(clean);
+  }
+  return Boolean(siteData.regions?.details?.[clean]);
+}
+
+export function isRouteIndexable(route: PageRoute, siteData: SiteData = INITIAL_SITE_DATA): boolean {
+  switch (route.type) {
+    case 'home':
+    case 'service':
+    case 'gallery_list':
+    case 'gallery_detail':
+      return true;
+    case 'region':
+    case 'matrix':
+      return isRegionIndexed(route.regionName, siteData);
+  }
 }
 
 export interface MetroRegionContext {
@@ -119,60 +153,46 @@ export function getSeoPageKey(route: PageRoute): string {
   }
 }
 
-export function getRoutePath(route: PageRoute): string {
-  switch (route.type) {
-    case 'home':
-      return '/';
-    case 'service':
-      return `/service/${encodeURIComponent(route.serviceId)}`;
-    case 'region':
-      return `/region/${encodeURIComponent(route.regionName)}`;
-    case 'matrix':
-      return `/region/${encodeURIComponent(route.regionName)}/service/${encodeURIComponent(route.serviceId)}`;
-    case 'gallery_list':
-      return '/gallery';
-    case 'gallery_detail':
-      return `/gallery/${encodeURIComponent(route.postId)}`;
-  }
+export function getRoutePath(
+  route: PageRoute,
+  siteData?: Pick<SiteData, 'services' | 'gallery'>
+): string {
+  return buildCanonicalRoutePath(route, siteData ?? INITIAL_SITE_DATA);
 }
 
-export function getRouteDisplayPath(route: PageRoute): string {
-  switch (route.type) {
-    case 'home':
-      return '/';
-    case 'service':
-      return `/service/${route.serviceId}`;
-    case 'region':
-      return `/region/${route.regionName}`;
-    case 'matrix':
-      return `/region/${route.regionName}/service/${route.serviceId}`;
-    case 'gallery_list':
-      return '/gallery';
-    case 'gallery_detail':
-      return `/gallery/${route.postId}`;
-  }
+export function getRouteDisplayPath(
+  route: PageRoute,
+  siteData?: Pick<SiteData, 'services' | 'gallery'>
+): string {
+  return buildCanonicalRoutePath(route, siteData ?? INITIAL_SITE_DATA);
 }
 
 export function resolveEffectiveRoute(route: PageRoute, siteData: SiteData): PageRoute {
   if (route.type === 'service') {
+    const resolvedId = resolveServiceIdFromSlug(route.serviceId, siteData.services.items);
     const matched =
-      siteData.services.items.find((s) => s.id === route.serviceId) ?? siteData.services.items[0];
+      siteData.services.items.find((s) => s.id === resolvedId) ?? siteData.services.items[0];
     return matched ? { type: 'service', serviceId: matched.id } : route;
   }
   if (route.type === 'matrix') {
+    const resolvedId = resolveServiceIdFromSlug(route.serviceId, siteData.services.items);
     const matched =
-      siteData.services.items.find((s) => s.id === route.serviceId) ?? siteData.services.items[0];
-    const cleanRegion = route.regionName.trim();
+      siteData.services.items.find((s) => s.id === resolvedId) ?? siteData.services.items[0];
+    const cleanRegion = resolveRegionNameFromSlug(route.regionName, siteData.regions.list);
     return matched
       ? { type: 'matrix', regionName: cleanRegion, serviceId: matched.id }
       : { ...route, regionName: cleanRegion };
   }
   if (route.type === 'region') {
-    return { type: 'region', regionName: route.regionName.trim() };
+    return {
+      type: 'region',
+      regionName: resolveRegionNameFromSlug(route.regionName, siteData.regions.list),
+    };
   }
   if (route.type === 'gallery_detail') {
+    const resolvedId = resolveGalleryPostIdFromSlug(route.postId, siteData.gallery.posts);
     const matched =
-      siteData.gallery.posts.find((p) => p.id === route.postId) ?? siteData.gallery.posts[0];
+      siteData.gallery.posts.find((p) => p.id === resolvedId) ?? siteData.gallery.posts[0];
     return matched ? { type: 'gallery_detail', postId: matched.id } : route;
   }
   return route;
@@ -1386,7 +1406,9 @@ export function resolveSeoForRoute(
 ): ResolvedSeoMeta {
   const defaults = getDefaultSeoForRoute(route, siteData);
   const override: PageSeoMeta | undefined = siteData.seo?.pages?.[defaults.pageKey];
-  return applySeoOverride(defaults, override, siteData);
+  const resolved = applySeoOverride(defaults, override, siteData);
+  const robots = isRouteIndexable(route, siteData) ? DEFAULT_INDEX_ROBOTS : NOINDEX_FOLLOW_ROBOTS;
+  return { ...resolved, robots };
 }
 
 export function resolveServiceDynamicSeo(
@@ -1395,7 +1417,7 @@ export function resolveServiceDynamicSeo(
 ): ResolvedSeoMeta {
   const defaults = buildServicePageSeo(service, siteData);
   const override: PageSeoMeta | undefined = siteData.seo?.pages?.[defaults.pageKey];
-  return applySeoOverride(defaults, override, siteData);
+  return { ...applySeoOverride(defaults, override, siteData), robots: DEFAULT_INDEX_ROBOTS };
 }
 
 export function resolveMatrixDynamicSeo(
@@ -1406,7 +1428,13 @@ export function resolveMatrixDynamicSeo(
 ): ResolvedSeoMeta {
   const defaults = buildMatrixPageSeo(regionName, service, siteData, regionDetailOverride);
   const override: PageSeoMeta | undefined = siteData.seo?.pages?.[defaults.pageKey];
-  return applySeoOverride(defaults, override, siteData);
+  const robots = isRouteIndexable(
+    { type: 'matrix', regionName, serviceId: service.id },
+    siteData
+  )
+    ? DEFAULT_INDEX_ROBOTS
+    : NOINDEX_FOLLOW_ROBOTS;
+  return { ...applySeoOverride(defaults, override, siteData), robots };
 }
 
 export function resolveRegionDynamicSeo(
@@ -1424,7 +1452,10 @@ export function resolveRegionDynamicSeo(
   const regionOverride = !matchedService
     ? siteData.seo?.pages?.[`region:${cleanRegion}`]
     : undefined;
-  return applySeoOverride(defaults, matrixOverride || regionOverride, siteData);
+  const robots = isRegionIndexed(cleanRegion, siteData)
+    ? DEFAULT_INDEX_ROBOTS
+    : NOINDEX_FOLLOW_ROBOTS;
+  return { ...applySeoOverride(defaults, matrixOverride || regionOverride, siteData), robots };
 }
 
 function setMetaTag(selector: string, attr: 'name' | 'property', key: string, content: string) {
@@ -1498,6 +1529,7 @@ export function applyResolvedSeoMeta(
   document.title = resolved.title;
   setMetaTag('meta[name="description"]', 'name', 'description', resolved.description);
   setMetaTag('meta[name="keywords"]', 'name', 'keywords', resolved.keywords);
+  setMetaTag('meta[name="robots"]', 'name', 'robots', resolved.robots || DEFAULT_INDEX_ROBOTS);
   setMetaTag(
     'meta[property="og:site_name"]',
     'property',

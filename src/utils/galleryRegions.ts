@@ -28,11 +28,14 @@ export const DEFAULT_GALLERY_REGIONS: string[] = [
   '중랑구',
   '수원시',
   '수원 영통구',
+  '수원 광교',
   '수원 권선구',
   '수원 장안구',
   '수원 팔달구',
   '성남시',
   '성남 분당구',
+  '성남 판교',
+  '성남 위례',
   '성남 수정구',
   '성남 중원구',
   '고양시',
@@ -53,16 +56,22 @@ export const DEFAULT_GALLERY_REGIONS: string[] = [
   '안양시',
   '안양 동안구',
   '안양 만안구',
+  '안양 범계',
+  '안양 평촌',
+  '안양 인덕원',
   '남양주시',
   '화성시',
+  '화성 동탄',
   '평택시',
   '의정부시',
   '시흥시',
+  '시흥 배곧',
   '파주시',
   '김포시',
   '광명시',
   '광주시',
   '군포시',
+  '군포 산본',
   '오산시',
   '이천시',
   '양주시',
@@ -70,6 +79,7 @@ export const DEFAULT_GALLERY_REGIONS: string[] = [
   '구리시',
   '의왕시',
   '하남시',
+  '하남 미사',
   '포천시',
   '여주시',
   '과천시',
@@ -77,7 +87,9 @@ export const DEFAULT_GALLERY_REGIONS: string[] = [
   '가평군',
   '연천군',
   '인천 연수구',
+  '인천 송도',
   '인천 서구',
+  '인천 청라',
   '인천 부평구',
 ];
 
@@ -200,7 +212,9 @@ function getProvinceOfRegion(regionName: string): 'seoul' | 'incheon' | 'gyeongg
   if (clean.startsWith('인천')) return 'incheon';
   if (
     /[시군]$/.test(clean) ||
-    /^(수원|성남|고양|용인|부천|안산|안양)\s+/.test(clean) ||
+    /^(수원|성남|고양|용인|부천|안산|안양|화성|군포|하남|시흥|광명|의왕|과천|남양주|파주|김포|평택)\s+/.test(
+      clean
+    ) ||
     clean.startsWith('경기')
   ) {
     return 'gyeonggi';
@@ -264,7 +278,19 @@ export function scorePostForRegion(
       score += 260;
     }
 
-    // Tier 3: Same parent city (e.g. "수원시" <-> "수원 영통구" / "수원 권선구")
+    // Tier 2.5: Specific commercial/new-town landmark alias token (e.g., "동탄" in "화성 동탄", "광교" in "수원 광교")
+    const targetParts = target.split(/\s+/);
+    const aliasToken = targetParts.length >= 2 ? targetParts[1].replace(/[구동]$/, '') : '';
+    if (aliasToken.length >= 2 && !/[시군]$/.test(aliasToken)) {
+      if (title.includes(aliasToken) || postRegionRaw.includes(aliasToken)) {
+        score += 520;
+      }
+      if (tagsText.includes(aliasToken) || excerpt.includes(aliasToken)) {
+        score += 240;
+      }
+    }
+
+    // Tier 3: Same parent city (e.g. "수원시" <-> "수원 영통구" / "수원 광교")
     const targetCity = getCityRoot(target);
     const postCity = getCityRoot(canonicalPostRegion);
     if (targetCity && postCity && targetCity === postCity) {

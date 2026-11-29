@@ -46,6 +46,7 @@ import type {
 import {
   applyResolvedSeoMeta,
   getRoutePath,
+  isRegionIndexed,
   resolveEffectiveRoute,
   resolveSeoForRoute,
 } from '@/src/utils/seo';
@@ -57,6 +58,7 @@ import {
   DEFAULT_WORKLOG_PROMPT_TEMPLATE,
   WORKLOG_PROMPT_STORAGE_KEY,
 } from '@/src/utils/worklogPromptTemplate';
+import { parseRoutePathWithRedirect } from '@/src/utils/urlSlugs';
 
 const LEGACY_SITE_DATA_STORAGE_KEY = 'clearworks_site_data_v1';
 const SITE_DATA_STORAGE_KEY = 'clearworks_site_data_v2';
@@ -146,40 +148,17 @@ function isAdminHash(): boolean {
   return hash === 'admin';
 }
 
-function parseRouteSegments(parts: string[]): PageRoute {
-  if (parts[0] === 'service' && parts[1]) {
-    return { type: 'service', serviceId: parts[1] };
-  }
-  if (parts[0] === 'region' && parts[1]) {
-    if (parts[2] === 'service' && parts[3]) {
-      return { type: 'matrix', regionName: parts[1], serviceId: parts[3] };
-    }
-    return { type: 'region', regionName: parts[1] };
-  }
-  if (parts[0] === 'gallery') {
-    if (parts[1]) return { type: 'gallery_detail', postId: parts[1] };
-    return { type: 'gallery_list' };
-  }
-  return { type: 'home' };
-}
-
-function parseCurrentRoute(): PageRoute {
+function parseCurrentRoute(siteData?: SiteData): PageRoute {
   if (typeof window === 'undefined') return { type: 'home' };
   const hash = window.location.hash.replace(/^#\/?/, '');
   if (hash && hash.toLowerCase() !== 'admin') {
-    const hashParts = hash.split('/').filter(Boolean).map((p) => decodeURIComponent(p));
-    return parseRouteSegments(hashParts);
+    return parseRoutePathWithRedirect(`/${hash}`, siteData ?? INITIAL_SITE_DATA).route;
   }
-  const pathParts = window.location.pathname
-    .replace(/^\/+|\/+$/g, '')
-    .split('/')
-    .filter(Boolean)
-    .map((p) => decodeURIComponent(p));
-  return parseRouteSegments(pathParts);
+  return parseRoutePathWithRedirect(window.location.pathname, siteData ?? INITIAL_SITE_DATA).route;
 }
 
-function buildHashForRoute(route: PageRoute): string {
-  const path = getRoutePath(route);
+function buildHashForRoute(route: PageRoute, siteData?: SiteData): string {
+  const path = getRoutePath(route, siteData);
   return path === '/' ? '' : `#${path}`;
 }
 
@@ -504,7 +483,7 @@ export default function App() {
       if (isAdminHash() && !isAdminMode) {
         setLoginModalOpen(true);
       }
-      setRoute(parseCurrentRoute());
+      setRoute(parseCurrentRoute(latestSiteDataRef.current));
     };
     window.addEventListener('hashchange', onRouteChange);
     window.addEventListener('popstate', onRouteChange);
@@ -519,6 +498,23 @@ export default function App() {
     () => resolveSeoForRoute(effectiveRoute, siteData),
     [effectiveRoute, siteData]
   );
+
+  // Client-side canonicalization fallback: if a visitor lands on a legacy Korean/ID URL,
+  // immediately rewrite the browser URL to the clean English slug path.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const useCleanUrls = (import.meta.env.BASE_URL || '/') === '/';
+    if (!useCleanUrls || effectiveRoute.type === 'home') return;
+    const canonicalPath = getRoutePath(effectiveRoute, siteData);
+    const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (canonicalPath && currentPath !== canonicalPath) {
+      window.history.replaceState(
+        null,
+        '',
+        `${canonicalPath}${window.location.search}${window.location.hash}`
+      );
+    }
+  }, [effectiveRoute, siteData]);
 
   useEffect(() => {
     applyResolvedSeoMeta(activeSeoMeta, siteData);
@@ -548,10 +544,10 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const useCleanUrls = (import.meta.env.BASE_URL || '/') === '/';
       if (useCleanUrls) {
-        const nextPath = getRoutePath(next);
+        const nextPath = getRoutePath(next, siteData);
         window.history.pushState(null, '', nextPath);
       } else {
-        const nextHash = buildHashForRoute(next);
+        const nextHash = buildHashForRoute(next, siteData);
         if (nextHash) {
           window.history.pushState(null, '', nextHash);
         } else {
@@ -1016,6 +1012,7 @@ export default function App() {
           currentRoute={effectiveRoute}
           siteUrl={siteData.siteUrl}
           regions={siteData.regions.list}
+          indexedRegions={siteData.seo?.indexedRegions}
           services={siteData.services.items}
           onNavigate={navigateTo}
           onSaveNow={() => {
@@ -1301,6 +1298,26 @@ export default function App() {
             siteData={siteData}
             seoMeta={activeSeoMeta}
             isEditMode={activeEditMode}
+            isIndexed={isRegionIndexed(effectiveRoute.regionName, siteData)}
+            onToggleIndexed={(targetRegion) =>
+              updateSiteData((prev) => {
+                const current = Array.isArray(prev.seo?.indexedRegions)
+                  ? prev.seo!.indexedRegions
+                  : Object.keys(prev.regions.details);
+                const exists = current.includes(targetRegion);
+                const nextList = exists
+                  ? current.filter((r) => r !== targetRegion)
+                  : [...current, targetRegion];
+                return {
+                  ...prev,
+                  seo: {
+                    ...(prev.seo ?? { pages: {} }),
+                    indexedRegions: nextList,
+                    includeMatrixInSitemap: true,
+                  },
+                };
+              })
+            }
             onUpdateRegionDetail={updateRegionDetail}
             onBack={() => navigateTo({ type: 'home' })}
             onSelectMatrix={(regionName, serviceId) =>
@@ -1322,6 +1339,26 @@ export default function App() {
             siteData={siteData}
             seoMeta={activeSeoMeta}
             isEditMode={activeEditMode}
+            isIndexed={isRegionIndexed(effectiveRoute.regionName, siteData)}
+            onToggleIndexed={(targetRegion) =>
+              updateSiteData((prev) => {
+                const current = Array.isArray(prev.seo?.indexedRegions)
+                  ? prev.seo!.indexedRegions
+                  : Object.keys(prev.regions.details);
+                const exists = current.includes(targetRegion);
+                const nextList = exists
+                  ? current.filter((r) => r !== targetRegion)
+                  : [...current, targetRegion];
+                return {
+                  ...prev,
+                  seo: {
+                    ...(prev.seo ?? { pages: {} }),
+                    indexedRegions: nextList,
+                    includeMatrixInSitemap: true,
+                  },
+                };
+              })
+            }
             onUpdateService={updateFullService}
             onEditImage={setImageEditTarget}
             onBack={() => navigateTo({ type: 'home' })}
@@ -1330,6 +1367,7 @@ export default function App() {
             onNavigateMatrix={(regionName, serviceId) =>
               navigateTo({ type: 'matrix', regionName, serviceId })
             }
+            onSelectPost={(postId) => navigateTo({ type: 'gallery_detail', postId })}
             onSubmitInquiry={handleInquirySubmit}
           />
         )}

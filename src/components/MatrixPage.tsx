@@ -9,8 +9,11 @@ import {
   Phone,
   Send,
   ShieldCheck,
+  Sparkles,
+  Star,
 } from 'lucide-react';
 import { BeforeAfterComparison } from '@/src/components/BeforeAfterComparison';
+import { SmoothImage } from '@/src/components/SmoothImage';
 import { EditableText } from '@/src/components/admin/EditableText';
 import type { ImageEditTarget } from '@/src/components/admin/ImageEditorModal';
 import { INITIAL_SITE_DATA } from '@/src/data/clearworksData';
@@ -21,6 +24,7 @@ import type {
   ServiceItem,
   SiteData,
 } from '@/src/types/clearworks';
+import { resolveAssetUrl } from '@/src/utils/assetUrl';
 import {
   applyResolvedSeoMeta,
   getRoutePath,
@@ -37,12 +41,15 @@ interface MatrixPageProps {
   siteData?: SiteData;
   seoMeta?: ResolvedSeoMeta;
   isEditMode?: boolean;
+  isIndexed?: boolean;
+  onToggleIndexed?: (regionName: string) => void;
   onUpdateService?: (updated: ServiceItem) => void;
   onEditImage?: (target: ImageEditTarget) => void;
   onBack: () => void;
   onNavigateRegion: (regionName: string) => void;
   onNavigateService: (serviceId: string) => void;
   onNavigateMatrix: (regionName: string, serviceId: string) => void;
+  onSelectPost?: (postId: string) => void;
   onSubmitInquiry: (payload: InquiryPayload) => void;
 }
 
@@ -55,12 +62,15 @@ export const MatrixPage: React.FC<MatrixPageProps> = ({
   siteData,
   seoMeta: _seoMeta,
   isEditMode = false,
+  isIndexed = true,
+  onToggleIndexed,
   onUpdateService,
   onEditImage,
   onBack,
   onNavigateRegion,
   onNavigateService,
   onNavigateMatrix,
+  onSelectPost,
   onSubmitInquiry,
 }) => {
   const [name, setName] = useState('');
@@ -107,6 +117,37 @@ export const MatrixPage: React.FC<MatrixPageProps> = ({
   const leadTime = regionDetail?.leadTime || '당일·익일 무료 방문 견적 가능';
   const siblingServices = allServices.filter((s) => s.id !== service.id);
 
+  const regionMatchTokens = useMemo(() => {
+    const rawTokens = regionName
+      .split(/\s+/)
+      .map((t) => t.replace(/(시|군|구)$/, '').trim())
+      .filter((t) => t.length >= 2);
+    const subTokens = (regionDetail?.subDistricts ?? [])
+      .map((d) => d.replace(/(동|읍|면|가|역)$/, '').trim())
+      .filter((t) => t.length >= 2);
+    return Array.from(new Set([...rawTokens, ...subTokens]));
+  }, [regionName, regionDetail?.subDistricts]);
+
+  const localGalleryPosts = useMemo(() => {
+    const posts = seoContextSiteData.gallery?.posts ?? [];
+    return posts
+      .filter((post) => {
+        const hay = `${post.region} ${post.title} ${(post.tags ?? []).join(' ')}`;
+        return regionMatchTokens.some((tok) => hay.includes(tok));
+      })
+      .slice(0, 3);
+  }, [seoContextSiteData.gallery?.posts, regionMatchTokens]);
+
+  const localReviews = useMemo(() => {
+    const reviews = seoContextSiteData.reviews?.items ?? [];
+    return reviews
+      .filter((rev) => {
+        const hay = `${rev.region || ''} ${rev.content} ${rev.tag || ''}`;
+        return regionMatchTokens.some((tok) => hay.includes(tok));
+      })
+      .slice(0, 3);
+  }, [seoContextSiteData.reviews?.items, regionMatchTokens]);
+
   const updateDetail = (patch: Partial<ServiceItem['detail']>) => {
     if (!onUpdateService) return;
     onUpdateService({
@@ -141,22 +182,40 @@ export const MatrixPage: React.FC<MatrixPageProps> = ({
             <span>메인으로 돌아가기</span>
           </button>
 
-          <div className="text-xs text-slate-500 hidden sm:flex items-center gap-1.5 font-medium">
-            <button
-              type="button"
-              onClick={() => onNavigateRegion(regionName)}
-              className="hover:underline cursor-pointer"
-            >
-              {regionName}
-            </button>
-            <span>/</span>
-            <button
-              type="button"
-              onClick={() => onNavigateService(service.id)}
-              className="hover:underline cursor-pointer"
-            >
-              {service.title}
-            </button>
+          <div className="flex items-center gap-3">
+            {isEditMode && onToggleIndexed && (
+              <button
+                type="button"
+                onClick={() => onToggleIndexed(regionName)}
+                className={`px-3 py-1 rounded-full text-[11px] font-extrabold border transition-colors cursor-pointer ${
+                  isIndexed
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                    : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                }`}
+                title="해당 지역 및 지역별 서비스 항목 페이지의 검색엔진 색인 허용·사이트맵 포함 상태를 함께 전환합니다"
+              >
+                {isIndexed
+                  ? '검색엔진 색인 허용 (index) - 서비스항목 포함'
+                  : '검색엔진 대기 (noindex) - 서비스항목 포함'}
+              </button>
+            )}
+            <div className="text-xs text-slate-500 hidden sm:flex items-center gap-1.5 font-medium">
+              <button
+                type="button"
+                onClick={() => onNavigateRegion(regionName)}
+                className="hover:underline cursor-pointer"
+              >
+                {regionName}
+              </button>
+              <span>/</span>
+              <button
+                type="button"
+                onClick={() => onNavigateService(service.id)}
+                className="hover:underline cursor-pointer"
+              >
+                {service.title}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -350,6 +409,12 @@ export const MatrixPage: React.FC<MatrixPageProps> = ({
             </span>
           </div>
 
+          {regionDetail?.description && (
+            <p className="text-[14px] sm:text-[15px] text-slate-700 leading-relaxed">
+              {regionDetail.description}
+            </p>
+          )}
+
           <div>
             <p className="text-xs font-bold text-slate-500 mb-2">세부 출장 가능 동</p>
             <div className="flex flex-wrap gap-1.5">
@@ -381,7 +446,100 @@ export const MatrixPage: React.FC<MatrixPageProps> = ({
               </div>
             </div>
           )}
+
+          {regionDetail?.notice && (
+            <div className="p-3.5 rounded-2xl bg-blue-50/75 border border-blue-200/70 text-[13px] sm:text-sm text-blue-900 font-medium flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>{regionDetail.notice}</span>
+            </div>
+          )}
         </div>
+
+        {/* Local Real Work Logs */}
+        {localGalleryPosts.length > 0 && (
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-slate-200 shadow-2xs space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900">
+                {regionName} 인근 실제 시공 사례
+              </h2>
+              <span className="text-xs font-bold text-blue-600">
+                {localGalleryPosts.length}건
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {localGalleryPosts.map((post) => (
+                <a
+                  key={post.id}
+                  href={getRoutePath({ type: 'gallery_detail', postId: post.id }, seoContextSiteData)}
+                  onClick={(e) => {
+                    if (onSelectPost) {
+                      e.preventDefault();
+                      onSelectPost(post.id);
+                    }
+                  }}
+                  className="group rounded-2xl border border-slate-200 overflow-hidden bg-slate-50 hover:border-blue-300 hover:shadow-md transition-all flex flex-col"
+                >
+                  <div className="aspect-[16/10] bg-slate-100 overflow-hidden">
+                    <SmoothImage
+                      src={resolveAssetUrl(post.coverImage || post.afterImage)}
+                      alt={post.title}
+                      loading="lazy"
+                      wrapperClassName="w-full h-full overflow-hidden"
+                      skeletonTone="light"
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                  <div className="p-3.5 space-y-1 flex-1 flex flex-col justify-between">
+                    <div>
+                      <span className="inline-block text-[11px] font-bold text-blue-600 mb-1">
+                        {post.region} · {post.category}
+                      </span>
+                      <p className="text-[13.5px] font-bold text-slate-900 group-hover:text-blue-600 line-clamp-2 leading-snug">
+                        {post.title}
+                      </p>
+                    </div>
+                    <span className="text-[11px] text-slate-500 pt-1.5 block tabular-nums">
+                      {post.date}
+                    </span>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Local Customer Reviews */}
+        {localReviews.length > 0 && (
+          <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-slate-200 shadow-2xs space-y-4">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              {regionName} 고객 실제 이용 후기
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {localReviews.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="p-4 rounded-2xl bg-slate-50 border border-slate-100 flex flex-col justify-between gap-2.5"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-blue-700">{rev.region || regionName}</span>
+                      <span className="inline-flex items-center gap-0.5 text-amber-500 text-xs font-bold">
+                        <Star className="w-3.5 h-3.5 fill-amber-400" />
+                        {rev.rating.toFixed(1)}
+                      </span>
+                    </div>
+                    <p className="text-[13.5px] text-slate-700 leading-relaxed line-clamp-4">
+                      {rev.content}
+                    </p>
+                  </div>
+                  <p className="text-xs font-semibold text-slate-500">
+                    {rev.author} {rev.tag ? `· ${rev.tag}` : ''}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Service FAQs tailored for this Region */}
         {service.detail.faqList && service.detail.faqList.length > 0 && (

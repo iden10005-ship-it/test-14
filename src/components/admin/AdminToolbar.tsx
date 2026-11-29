@@ -22,6 +22,7 @@ interface AdminToolbarProps {
   currentRoute: PageRoute;
   siteUrl?: string;
   regions: string[];
+  indexedRegions?: string[];
   services: ServiceItem[];
   onNavigate: (route: PageRoute) => void;
   onSaveNow: () => void;
@@ -38,6 +39,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
   currentRoute,
   siteUrl,
   regions,
+  indexedRegions,
   services,
   onNavigate,
   onSaveNow,
@@ -181,6 +183,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
         currentRoute={currentRoute}
         siteUrl={siteUrl}
         regions={regions}
+        indexedRegions={indexedRegions}
         services={services}
         onNavigate={onNavigate}
       />

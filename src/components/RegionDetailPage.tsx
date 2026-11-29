@@ -45,6 +45,8 @@ interface RegionDetailPageProps {
   siteData?: SiteData;
   seoMeta?: ResolvedSeoMeta;
   isEditMode: boolean;
+  isIndexed?: boolean;
+  onToggleIndexed?: (regionName: string) => void;
   onUpdateRegionDetail: (regionName: string, detail: RegionDetail) => void;
   onBack: () => void;
   onSelectMatrix: (regionName: string, serviceId: string) => void;
@@ -71,6 +73,8 @@ export const RegionDetailPage: React.FC<RegionDetailPageProps> = ({
   siteData,
   seoMeta,
   isEditMode,
+  isIndexed = true,
+  onToggleIndexed,
   onUpdateRegionDetail,
   onBack,
   onSelectMatrix,
@@ -82,11 +86,11 @@ export const RegionDetailPage: React.FC<RegionDetailPageProps> = ({
     () =>
       regionDetail ?? {
         name: regionName,
-        subDistricts: [`${regionName} 1동`, `${regionName} 2동`, '중심 상권', '아파트 밀집 구역'],
-        description: `${regionName} 전지역 아파트 외창 및 상가 유리창 전문 신속 출장`,
-        leadTime: '상담 접수 후 24시간 이내 방문 견적 가능',
-        popularComplexes: [`${regionName} 랜드마크 아파트`, `${regionName} 중심 상업지구`],
-        notice: `${regionName} 지역 단체 및 공동구매 접수 시 특별 할인 적용`,
+        subDistricts: [`${regionName} 전지역`],
+        description: `${regionName} 아파트 외창·상가 통유리·간판·어닝청소 전문 직영팀 출장`,
+        leadTime: '상담 접수 후 24시간 이내 무료 방문 견적 가능',
+        popularComplexes: [],
+        notice: `${regionName} 지역 공동구매·정기관리 문의 시 맞춤 견적을 안내해 드립니다.`,
       },
     [regionDetail, regionName]
   );
@@ -223,14 +227,32 @@ export const RegionDetailPage: React.FC<RegionDetailPageProps> = ({
             <span>메인으로 돌아가기</span>
           </button>
 
-          <div className="text-xs text-slate-500 hidden sm:flex items-center gap-1.5 font-medium">
-            <button type="button" onClick={onBack} className="hover:underline cursor-pointer">
-              홈
-            </button>
-            <span>/</span>
-            <span>서비스 지역</span>
-            <span>/</span>
-            <span className="font-bold text-blue-600">[{regionName}] 유리창 청소</span>
+          <div className="flex items-center gap-3">
+            {isEditMode && onToggleIndexed && (
+              <button
+                type="button"
+                onClick={() => onToggleIndexed(regionName)}
+                className={`px-3 py-1 rounded-full text-[11px] font-extrabold border transition-colors cursor-pointer ${
+                  isIndexed
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                    : 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100'
+                }`}
+                title="해당 지역 및 지역별 서비스 항목 페이지의 검색엔진 색인 허용·사이트맵 포함 상태를 함께 전환합니다"
+              >
+                {isIndexed
+                  ? '검색엔진 색인 허용 (index) - 서비스항목 포함'
+                  : '검색엔진 대기 (noindex) - 서비스항목 포함'}
+              </button>
+            )}
+            <div className="text-xs text-slate-500 hidden sm:flex items-center gap-1.5 font-medium">
+              <button type="button" onClick={onBack} className="hover:underline cursor-pointer">
+                홈
+              </button>
+              <span>/</span>
+              <span>서비스 지역</span>
+              <span>/</span>
+              <span className="font-bold text-blue-600">[{regionName}] 유리창 청소</span>
+            </div>
           </div>
         </div>
       </div>

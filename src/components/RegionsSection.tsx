@@ -46,11 +46,12 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
   const incheonList = regions.filter((r) => r.startsWith('인천'));
   const seoulFeatured = ['강남구', '서초구', '송파구', '마포구', '용산구', '영등포구', '노원구', '강동구'];
   const gyeonggiFeatured = [
-    '성남 분당구', '용인 수지구', '수원 영통구', '고양 일산동구',
-    '하남시', '안양 동안구', '화성시', '부천시',
+    '화성 동탄', '수원 광교', '성남 판교', '안양 범계',
+    '안양 평촌', '안양 인덕원', '군포 산본', '하남 미사',
+    '성남 위례', '시흥 배곧',
   ];
   const incheonFeatured =
-    incheonList.length > 0 ? incheonList : ['인천 연수구', '인천 서구', '인천 부평구'];
+    incheonList.length > 0 ? incheonList : ['인천 연수구', '인천 송도', '인천 서구', '인천 청라', '인천 부평구'];
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();

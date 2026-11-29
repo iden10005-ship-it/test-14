@@ -14,6 +14,7 @@ import {
   generateSitemapXml,
   normalizeBaseUrl,
 } from './src/utils/sitemap.ts';
+import { parseRoutePathWithRedirect } from './src/utils/urlSlugs.ts';
 
 function getCliArg(name: string): string | undefined {
   const idx = process.argv.indexOf(name);
@@ -256,13 +257,14 @@ async function syncIndexHtmlSeo(data: SiteData): Promise<void> {
 async function writeSitemapFiles(
   data: SiteData,
   overrideBaseUrl?: string,
-  includeMatrix = true
+  includeMatrix?: boolean
 ): Promise<number> {
   const baseUrl = normalizeBaseUrl(
     overrideBaseUrl || data.siteUrl || process.env.APP_URL || 'https://clearworks.kr'
   );
-  const entries = buildSitemapEntries(data, { baseUrl, includeMatrix });
-  const xml = generateSitemapXml(data, { baseUrl, includeMatrix });
+  const resolvedIncludeMatrix = includeMatrix ?? (data.seo?.includeMatrixInSitemap ?? true);
+  const entries = buildSitemapEntries(data, { baseUrl, includeMatrix: resolvedIncludeMatrix });
+  const xml = generateSitemapXml(data, { baseUrl, includeMatrix: resolvedIncludeMatrix });
   const robots = generateRobotsTxt(baseUrl);
   await fs.mkdir(PUBLIC_DIR, { recursive: true });
   await writeIfChanged(SITEMAP_PATH, xml);
@@ -285,7 +287,10 @@ async function startServer() {
         ? `${req.protocol}://${req.get('host')}`
         : undefined;
       const baseUrl = normalizeBaseUrl(data.siteUrl || process.env.APP_URL || requestOrigin);
-      const xml = generateSitemapXml(data, { baseUrl, includeMatrix: true });
+      const xml = generateSitemapXml(data, {
+        baseUrl,
+        includeMatrix: data.seo?.includeMatrixInSitemap ?? true,
+      });
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=300');
       res.send(xml);
@@ -324,6 +329,35 @@ async function startServer() {
       } catch {
         // try next candidate
       }
+    }
+    next();
+  });
+
+  // HTTP 301 permanent redirects from legacy Korean / ID URLs to canonical English slugs
+  app.use(async (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      next();
+      return;
+    }
+    if (
+      !req.path.startsWith('/service/') &&
+      !req.path.startsWith('/region/') &&
+      !req.path.startsWith('/gallery/')
+    ) {
+      next();
+      return;
+    }
+    try {
+      const data = await readSiteContent();
+      const { canonicalPath, needsRedirect } = parseRoutePathWithRedirect(req.path, data);
+      if (needsRedirect && canonicalPath && canonicalPath !== req.path) {
+        const queryIndex = req.originalUrl.indexOf('?');
+        const query = queryIndex >= 0 ? req.originalUrl.slice(queryIndex) : '';
+        res.redirect(301, `${canonicalPath}${query}`);
+        return;
+      }
+    } catch {
+      // Fall through to SPA handler if site data could not be read
     }
     next();
   });
@@ -385,7 +419,11 @@ async function startServer() {
       const normalized = normalizeBaseUrl(baseUrl || current.siteUrl);
       const updated: SiteData = { ...current, siteUrl: normalized };
       await fs.writeFile(SITE_CONTENT_PATH, `${JSON.stringify(updated, null, 2)}\n`, 'utf-8');
-      const count = await writeSitemapFiles(updated, normalized, includeMatrix ?? true);
+      const count = await writeSitemapFiles(
+        updated,
+        normalized,
+        includeMatrix ?? (updated.seo?.includeMatrixInSitemap ?? true)
+      );
       res.json({ ok: true, count, baseUrl: normalized });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Sitemap failed' });
@@ -691,7 +729,7 @@ async function startServer() {
       }
     });
   } else {
-    app.use(express.static(DIST_DIR));
+    app.use(express.static(DIST_DIR, { extensions: ['html'], redirect: false }));
     app.get('*', (_req, res) => {
       res.sendFile(path.resolve(DIST_DIR, 'index.html'));
     });

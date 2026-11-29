@@ -60,6 +60,7 @@ export interface ServiceDetail {
 
 export interface ServiceItem {
   id: string;
+  slug?: string;
   title: string;
   description: string;
   iconName: ServiceIconName;
@@ -106,6 +107,7 @@ export interface GalleryPostSeo {
 
 export interface GalleryPost {
   id: string;
+  slug?: string;
   title: string;
   category: string;
   region: string;
@@ -204,6 +206,8 @@ export interface PageSeoMeta {
 
 export interface SeoSettings {
   defaultOgImage?: string;
+  indexedRegions?: string[];
+  includeMatrixInSitemap?: boolean;
   pages: Record<string, PageSeoMeta>;
 }
 

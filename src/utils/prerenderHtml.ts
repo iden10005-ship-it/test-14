@@ -1,13 +1,21 @@
-import type { PageRoute, ServiceItem, SiteData } from '../types/clearworks.ts';
+import type {
+  GalleryPost,
+  PageRoute,
+  ReviewItem,
+  ServiceItem,
+  SiteData,
+} from '../types/clearworks.ts';
+import { getFeaturedPostsForRegion } from './galleryRegions.ts';
 import {
   getRoutePath,
   inferMetroPrefix,
+  isRegionIndexed,
   resolveEffectiveRoute,
   type ResolvedSeoMeta,
 } from './seo.ts';
 
 function escapeHtml(str: string): string {
-  return str
+  return String(str ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
@@ -17,22 +25,98 @@ function escapeAttr(str: string): string {
   return escapeHtml(str).replace(/"/g, '&quot;');
 }
 
-function renderSiteHeader(siteData: SiteData): string {
+function getSafeStaticImageUrl(url?: string): string {
+  const clean = (url ?? '').trim();
+  if (!clean) return '';
+  // Avoid bloating static HTML with megabytes of inline base64 data URIs
+  if (clean.startsWith('data:')) return '';
+  return clean;
+}
+
+function getIndexedRegions(siteData: SiteData): string[] {
+  const indexed = siteData.regions.list.filter((r) => isRegionIndexed(r, siteData));
+  return indexed.length > 0 ? indexed : siteData.regions.list;
+}
+
+function getNearbyIndexedRegions(regionName: string, siteData: SiteData, limit = 18): string[] {
+  const indexed = getIndexedRegions(siteData).filter((r) => r !== regionName);
+  const targetMetro = inferMetroPrefix(regionName).metroShort;
+  const sameMetro = indexed.filter((r) => inferMetroPrefix(r).metroShort === targetMetro);
+  const otherMetro = indexed.filter((r) => inferMetroPrefix(r).metroShort !== targetMetro);
+  return [...sameMetro, ...otherMetro].slice(0, limit);
+}
+
+function getRegionMatchTokens(regionName: string, subDistricts: string[]): string[] {
+  const rawTokens = regionName
+    .split(/\s+/)
+    .map((t) => t.replace(/(시|군|구)$/, '').trim())
+    .filter((t) => t.length >= 2);
+  const subTokens = subDistricts
+    .map((d) => d.replace(/\(.*\)/g, '').replace(/(동|읍|면|가|역)$/, '').trim())
+    .filter((t) => t.length >= 2);
+  return Array.from(new Set([...rawTokens, ...subTokens]));
+}
+
+function getMatchingLocalReviews(
+  regionName: string,
+  subDistricts: string[],
+  siteData: SiteData,
+  limit = 3
+): ReviewItem[] {
+  const tokens = getRegionMatchTokens(regionName, subDistricts);
+  const reviews = siteData.reviews?.items ?? [];
+  return reviews
+    .filter((rev) => {
+      const hay = `${rev.region || ''} ${rev.content} ${rev.tag || ''}`;
+      return tokens.some((tok) => hay.includes(tok));
+    })
+    .slice(0, limit);
+}
+
+function getMatchingLocalGalleryPosts(
+  regionName: string,
+  subDistricts: string[],
+  siteData: SiteData,
+  limit = 3
+): GalleryPost[] {
+  const tokens = getRegionMatchTokens(regionName, subDistricts);
+  const posts = siteData.gallery?.posts ?? [];
+  return posts
+    .filter((post) => {
+      const hay = `${post.region} ${post.title} ${(post.tags ?? []).join(' ')}`;
+      return tokens.some((tok) => hay.includes(tok));
+    })
+    .slice(0, limit);
+}
+
+function maskReviewAuthor(author?: string): string {
+  const raw = (author || '고객').trim();
+  return raw.length >= 2 ? `${raw.slice(0, 1)}**` : raw;
+}
+
+function renderSiteHeader(siteData: SiteData, isHeroOverlay = false): string {
   const { company, services } = siteData;
+  const headerClass = isHeroOverlay
+    ? 'bg-slate-950/95 border-b border-white/10 text-white'
+    : 'bg-white border-b border-slate-200 text-slate-900';
+  const navLinkClass = isHeroOverlay
+    ? 'text-slate-200 hover:text-white'
+    : 'text-slate-700 hover:text-blue-600';
+
   return `
-  <header class="bg-white border-b border-slate-200">
+  <header class="${headerClass}">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <a href="/" class="text-lg font-extrabold text-slate-900">${escapeHtml(company.name)}</a>
-      <nav aria-label="주요 메뉴" class="hidden md:flex items-center gap-5 text-sm font-semibold text-slate-700">
+      <a href="/" class="text-lg font-extrabold tracking-tight">${escapeHtml(company.name)}</a>
+      <nav aria-label="주요 메뉴" class="hidden md:flex items-center gap-5 text-sm font-semibold">
         ${services.items
           .slice(0, 4)
           .map(
             (srv) =>
-              `<a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: srv.id }))}" class="hover:text-blue-600">${escapeHtml(srv.title)}</a>`
+              `<a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: srv.id }, siteData))}" class="${navLinkClass}">${escapeHtml(srv.title)}</a>`
           )
           .join('')}
-        <a href="/gallery" class="hover:text-blue-600">시공 갤러리</a>
-        <a href="tel:${escapeAttr(company.phone)}" class="text-blue-600 font-bold">${escapeHtml(company.phone)}</a>
+        <a href="/gallery" class="${navLinkClass}">시공 갤러리</a>
+        <a href="tel:${escapeAttr(company.phone)}" class="text-blue-500 font-bold">${escapeHtml(company.phone)}</a>
       </nav>
     </div>
   </header>`.trim();
@@ -52,7 +136,7 @@ function renderSiteFooter(siteData: SiteData): string {
         ${siteData.services.items
           .map(
             (s) =>
-              `<a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: s.id }))}">${escapeHtml(s.title)}</a>`
+              `<a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: s.id }, siteData))}">${escapeHtml(s.title)}</a>`
           )
           .join('')}
       </nav>
@@ -61,10 +145,14 @@ function renderSiteFooter(siteData: SiteData): string {
 }
 
 function renderServiceDetailSection(service: ServiceItem, siteData: SiteData): string {
-  const { company, regions } = siteData;
+  const { company } = siteData;
   const { detail } = service;
   const otherServices = siteData.services.items.filter((s) => s.id !== service.id);
   const serviceFaqs = detail.faqList ?? [];
+  const indexedRegions = getIndexedRegions(siteData);
+  const coverUrl = getSafeStaticImageUrl(service.image || detail.afterImage);
+  const beforeUrl = getSafeStaticImageUrl(detail.beforeImage);
+  const afterUrl = getSafeStaticImageUrl(detail.afterImage);
 
   return `
   <div class="bg-slate-50 min-h-screen">
@@ -88,6 +176,11 @@ function renderServiceDetailSection(service: ServiceItem, siteData: SiteData): s
         <p class="text-xs text-slate-700">
           평균 소요 시간: ${escapeHtml(detail.duration)} · 예상 견적 기준: ${escapeHtml(detail.priceGuide)} · ${escapeHtml(company.asPeriod)}일 무상 A/S
         </p>
+        ${
+          coverUrl
+            ? `<div class="mt-5 rounded-2xl overflow-hidden bg-slate-100 aspect-[16/9] max-h-[360px]"><img src="${escapeAttr(coverUrl)}" alt="${escapeAttr(`${service.title} 전문 시공 대표 사진`)}" class="w-full h-full object-cover" loading="lazy" /></div>`
+            : ''
+        }
       </section>
 
       <section class="bg-white rounded-2xl p-6 border border-slate-200 space-y-3">
@@ -95,6 +188,14 @@ function renderServiceDetailSection(service: ServiceItem, siteData: SiteData): s
         <p class="text-xs text-slate-600">
           시공 전: ${escapeHtml(detail.beforeCaption || '오염 및 물때로 시야가 차단된 상태')} / 시공 후: ${escapeHtml(detail.afterCaption || '스퀴지 공법으로 완벽히 투명해진 조망')}
         </p>
+        ${
+          beforeUrl || afterUrl
+            ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          ${beforeUrl ? `<figure class="space-y-1"><img src="${escapeAttr(beforeUrl)}" alt="${escapeAttr(`${service.title} 시공 전 - ${detail.beforeCaption || '오염 상태'}`)}" class="w-full aspect-[16/10] object-cover rounded-xl" loading="lazy" /><figcaption class="text-xs text-slate-500">시공 전: ${escapeHtml(detail.beforeCaption || '오염 상태')}</figcaption></figure>` : ''}
+          ${afterUrl ? `<figure class="space-y-1"><img src="${escapeAttr(afterUrl)}" alt="${escapeAttr(`${service.title} 시공 후 - ${detail.afterCaption || '깨끗해진 상태'}`)}" class="w-full aspect-[16/10] object-cover rounded-xl" loading="lazy" /><figcaption class="text-xs text-slate-500">시공 후: ${escapeHtml(detail.afterCaption || '깨끗해진 상태')}</figcaption></figure>` : ''}
+        </div>`
+            : ''
+        }
       </section>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -136,15 +237,15 @@ function renderServiceDetailSection(service: ServiceItem, siteData: SiteData): s
       </section>
 
       ${
-        regions.list.length > 0
+        indexedRegions.length > 0
           ? `
       <section class="bg-white rounded-2xl p-6 border border-slate-200">
-        <h2 class="text-lg font-bold text-slate-900 mb-3">지역별 ${escapeHtml(service.title)} 안내</h2>
+        <h2 class="text-lg font-bold text-slate-900 mb-3">핵심 지역별 ${escapeHtml(service.title)} 안내</h2>
         <nav aria-label="지역별 ${escapeAttr(service.title)}" class="flex flex-wrap gap-2 text-xs">
-          ${regions.list
+          ${indexedRegions
             .map(
               (reg) =>
-                `<a href="${escapeAttr(getRoutePath({ type: 'matrix', regionName: reg, serviceId: service.id }))}" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold">${escapeHtml(reg)} ${escapeHtml(service.title)}</a>`
+                `<a href="${escapeAttr(getRoutePath({ type: 'matrix', regionName: reg, serviceId: service.id }, siteData))}" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-bold">${escapeHtml(reg)} ${escapeHtml(service.title)}</a>`
             )
             .join('')}
         </nav>
@@ -161,7 +262,7 @@ function renderServiceDetailSection(service: ServiceItem, siteData: SiteData): s
           ${otherServices
             .map(
               (other) =>
-                `<a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: other.id }))}" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 font-bold">${escapeHtml(other.title)}</a>`
+                `<a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: other.id }, siteData))}" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 font-bold">${escapeHtml(other.title)}</a>`
             )
             .join('')}
         </nav>
@@ -181,7 +282,15 @@ function renderRegionSection(regionName: string, siteData: SiteData): string {
   const leadTime = detail?.leadTime || '당일·익일 무료 방문 견적 가능';
   const regionDescription =
     detail?.description || `${regionName} 전지역 아파트 외창 및 상가 유리창 전문 신속 출장`;
-  const otherRegions = regions.list.filter((r) => r !== regionName).slice(0, 18);
+  const featuredPosts = getFeaturedPostsForRegion(
+    gallery.posts,
+    regionName,
+    subDistricts,
+    regions.list,
+    6
+  );
+  const localReviews = getMatchingLocalReviews(regionName, subDistricts, siteData, 3);
+  const nearbyRegions = getNearbyIndexedRegions(regionName, siteData, 18);
 
   return `
   <div class="bg-slate-50 min-h-screen">
@@ -191,14 +300,17 @@ function renderRegionSection(regionName: string, siteData: SiteData): string {
         <span>/</span>
         <span>서비스 지역</span>
         <span>/</span>
-        <strong class="text-blue-600">${escapeHtml(regionName)}</strong>
+        <strong class="text-blue-600">[${escapeHtml(regionName)}] 유리창 청소</strong>
       </div>
     </nav>
     <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <section class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200">
         <span class="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold mb-3">${escapeHtml(metro.metroFull)} ${escapeHtml(regionName)} 직영 출장</span>
-        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mb-3">${escapeHtml(metro.displayRegion)} 유리창청소·외창청소 전문 | ${escapeHtml(company.name)}</h1>
-        <p class="text-base text-slate-700 font-medium mb-3">${escapeHtml(regionDescription)}</p>
+        <h1 class="text-2xl sm:text-3xl font-black text-slate-900 mb-3">[${escapeHtml(regionName)}] 유리창청소 전문 ${escapeHtml(company.name)}</h1>
+        <p class="text-base text-blue-600 font-bold mb-3">${escapeHtml(regionDescription)}</p>
+        <p class="text-sm text-slate-600 leading-relaxed mb-3">
+          ${escapeHtml(regionName)} 관내 아파트 외창 물때부터 상가 쇼윈도, 통유리까지 전문 스퀴지 장비와 안심 배상책임보험으로 흔적 없이 맑고 투명하게 케어합니다.
+        </p>
         <p class="text-xs text-slate-600">출장 일정: ${escapeHtml(leadTime)} · 배상책임보험 가입 · ${escapeHtml(company.asPeriod)}일 무상 A/S</p>
         ${detail?.notice ? `<p class="text-xs text-blue-700 mt-2 font-semibold">${escapeHtml(detail.notice)}</p>` : ''}
       </section>
@@ -215,15 +327,65 @@ function renderRegionSection(regionName: string, siteData: SiteData): string {
         }
       </section>
 
+      ${
+        featuredPosts.length > 0
+          ? `
+      <section class="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+        <div class="flex items-center justify-between gap-4">
+          <h2 class="text-lg font-bold text-slate-900">${escapeHtml(regionName)} 맞춤 실제 현장 작업 사례</h2>
+          <a href="/gallery" class="text-xs font-bold text-blue-600 hover:underline">전체 작업일지 보기</a>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          ${featuredPosts
+            .map((post) => {
+              const thumb = getSafeStaticImageUrl(post.coverImage || post.afterImage);
+              return `
+          <article class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+            ${thumb ? `<img src="${escapeAttr(thumb)}" alt="${escapeAttr(`[${post.region}] ${post.title}`)}" class="w-full aspect-[16/10] object-cover" loading="lazy" />` : ''}
+            <div class="p-3.5 space-y-1">
+              <div class="text-[11px] text-slate-500">${escapeHtml(post.category)} · ${escapeHtml(post.region)} · ${escapeHtml(post.date)}</div>
+              <h3 class="text-sm font-bold text-slate-900">
+                <a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: post.id }, siteData))}" class="hover:text-blue-600">${escapeHtml(post.title)}</a>
+              </h3>
+              <p class="text-xs text-slate-600">${escapeHtml(post.excerpt)}</p>
+            </div>
+          </article>`;
+            })
+            .join('')}
+        </div>
+      </section>`
+          : ''
+      }
+
+      ${
+        localReviews.length > 0
+          ? `
+      <section class="bg-white rounded-2xl p-6 border border-slate-200 space-y-3">
+        <h2 class="text-lg font-bold text-slate-900">${escapeHtml(regionName)} 고객 실제 이용 후기</h2>
+        <ul class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm text-slate-700">
+          ${localReviews
+            .map(
+              (rv) => `
+          <li class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <p class="text-xs leading-relaxed">"${escapeHtml(rv.content)}"</p>
+            <div class="text-[11px] font-bold text-slate-500">${escapeHtml(maskReviewAuthor(rv.author))}${rv.region ? ` · ${escapeHtml(rv.region)}` : ''}</div>
+          </li>`
+            )
+            .join('')}
+        </ul>
+      </section>`
+          : ''
+      }
+
       <section class="bg-white rounded-2xl p-6 border border-slate-200">
-        <h2 class="text-lg font-bold text-slate-900 mb-4">${escapeHtml(regionName)} 가능 전문 청소 서비스</h2>
+        <h2 class="text-lg font-bold text-slate-900 mb-4">${escapeHtml(regionName)} 맞춤 서비스 바로가기</h2>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           ${services.items
             .map(
               (srv) => `
           <article class="p-4 rounded-xl bg-slate-50 border border-slate-200">
             <h3 class="font-bold text-slate-900 mb-1">
-              <a href="${escapeAttr(getRoutePath({ type: 'matrix', regionName, serviceId: srv.id }))}" class="text-blue-700 hover:underline">${escapeHtml(regionName)} ${escapeHtml(srv.title)}</a>
+              <a href="${escapeAttr(getRoutePath({ type: 'matrix', regionName, serviceId: srv.id }, siteData))}" class="text-blue-700 hover:underline">${escapeHtml(regionName)} ${escapeHtml(srv.title)}</a>
             </h3>
             <p class="text-xs text-slate-600 mb-1">${escapeHtml(srv.description)}</p>
             <p class="text-xs text-slate-500">${escapeHtml(srv.detail.priceGuide)}</p>
@@ -232,24 +394,6 @@ function renderRegionSection(regionName: string, siteData: SiteData): string {
             .join('')}
         </div>
       </section>
-
-      ${
-        gallery.posts.length > 0
-          ? `
-      <section class="bg-white rounded-2xl p-6 border border-slate-200">
-        <h2 class="text-lg font-bold text-slate-900 mb-3">${escapeHtml(company.name)} 현장 시공 사례</h2>
-        <ul class="space-y-2 text-sm">
-          ${gallery.posts
-            .slice(0, 6)
-            .map(
-              (post) =>
-                `<li><a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: post.id }))}" class="text-blue-600 font-semibold hover:underline">[${escapeHtml(post.region)}] ${escapeHtml(post.title)}</a></li>`
-            )
-            .join('')}
-        </ul>
-      </section>`
-          : ''
-      }
 
       ${
         faq.items.length > 0
@@ -273,15 +417,15 @@ function renderRegionSection(regionName: string, siteData: SiteData): string {
       }
 
       ${
-        otherRegions.length > 0
+        nearbyRegions.length > 0
           ? `
       <section class="bg-white rounded-2xl p-6 border border-slate-200">
-        <h2 class="text-base font-bold text-slate-900 mb-3">인근 출장 가능 지역</h2>
-        <nav aria-label="다른 지역 안내" class="flex flex-wrap gap-2 text-xs">
-          ${otherRegions
+        <h2 class="text-base font-bold text-slate-900 mb-3">인근 출장 가능 핵심 지역</h2>
+        <nav aria-label="인근 출장 지역 안내" class="flex flex-wrap gap-2 text-xs">
+          ${nearbyRegions
             .map(
               (reg) =>
-                `<a href="${escapeAttr(getRoutePath({ type: 'region', regionName: reg }))}" class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-semibold">${escapeHtml(reg)}</a>`
+                `<a href="${escapeAttr(getRoutePath({ type: 'region', regionName: reg }, siteData))}" class="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 font-semibold">${escapeHtml(reg)}</a>`
             )
             .join('')}
         </nav>
@@ -299,6 +443,10 @@ function renderMatrixSection(regionName: string, service: ServiceItem, siteData:
   const popularComplexes = detail?.popularComplexes ?? [];
   const leadTime = detail?.leadTime || '당일·익일 무료 방문 견적 가능';
   const siblingServices = services.items.filter((s) => s.id !== service.id);
+  const localPosts = getMatchingLocalGalleryPosts(regionName, subDistricts, siteData, 3);
+  const localReviews = getMatchingLocalReviews(regionName, subDistricts, siteData, 3);
+  const beforeUrl = getSafeStaticImageUrl(service.detail.beforeImage);
+  const afterUrl = getSafeStaticImageUrl(service.detail.afterImage);
 
   return `
   <div class="bg-slate-50 min-h-screen">
@@ -306,9 +454,9 @@ function renderMatrixSection(regionName: string, service: ServiceItem, siteData:
       <div class="max-w-5xl mx-auto flex items-center gap-2">
         <a href="/" class="hover:underline">홈</a>
         <span>/</span>
-        <a href="${escapeAttr(getRoutePath({ type: 'region', regionName }))}" class="hover:underline">${escapeHtml(regionName)}</a>
+        <a href="${escapeAttr(getRoutePath({ type: 'region', regionName }, siteData))}" class="hover:underline">${escapeHtml(regionName)}</a>
         <span>/</span>
-        <a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: service.id }))}" class="hover:underline">${escapeHtml(service.title)}</a>
+        <a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: service.id }, siteData))}" class="hover:underline">${escapeHtml(service.title)}</a>
       </div>
     </nav>
     <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
@@ -320,6 +468,14 @@ function renderMatrixSection(regionName: string, service: ServiceItem, siteData:
           ${escapeHtml(regionName)}(${subDistricts.slice(0, 6).map((d) => escapeHtml(d)).join(', ')} 등) 전지역에서 ${escapeHtml(service.title)} 시공을 진행합니다.
           ${escapeHtml(service.detail.duration)} · ${escapeHtml(service.detail.priceGuide)} · ${escapeHtml(leadTime)}
         </p>
+        ${
+          beforeUrl || afterUrl
+            ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-4">
+          ${beforeUrl ? `<figure class="space-y-1"><img src="${escapeAttr(beforeUrl)}" alt="${escapeAttr(`${regionName} ${service.title} 시공 전`)}" class="w-full aspect-[16/10] object-cover rounded-xl" loading="lazy" /><figcaption class="text-xs text-slate-500">시공 전: ${escapeHtml(service.detail.beforeCaption || '오염 상태')}</figcaption></figure>` : ''}
+          ${afterUrl ? `<figure class="space-y-1"><img src="${escapeAttr(afterUrl)}" alt="${escapeAttr(`${regionName} ${service.title} 시공 후`)}" class="w-full aspect-[16/10] object-cover rounded-xl" loading="lazy" /><figcaption class="text-xs text-slate-500">시공 후: ${escapeHtml(service.detail.afterCaption || '투명 복원 완료')}</figcaption></figure>` : ''}
+        </div>`
+            : ''
+        }
       </section>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -340,6 +496,8 @@ function renderMatrixSection(regionName: string, service: ServiceItem, siteData:
       <section class="bg-white rounded-2xl p-6 border border-slate-200 space-y-3">
         <h2 class="text-lg font-bold text-slate-900">${escapeHtml(regionName)} ${escapeHtml(service.title)} 출장 가능 지역 안내</h2>
         <p class="text-xs text-blue-700 font-bold">${escapeHtml(leadTime)}</p>
+        ${detail?.description ? `<p class="text-sm text-slate-700 font-medium leading-relaxed">${escapeHtml(detail.description)}</p>` : ''}
+        ${detail?.notice ? `<p class="text-xs text-blue-800 bg-blue-50 border border-blue-100 rounded-xl px-3.5 py-2.5">${escapeHtml(detail.notice)}</p>` : ''}
         <ul class="flex flex-wrap gap-2 text-xs text-slate-700">
           ${subDistricts.map((d) => `<li class="px-3 py-1 rounded-xl bg-slate-100 font-semibold">${escapeHtml(d)}</li>`).join('')}
         </ul>
@@ -349,6 +507,53 @@ function renderMatrixSection(regionName: string, service: ServiceItem, siteData:
             : ''
         }
       </section>
+
+      ${
+        localPosts.length > 0
+          ? `
+      <section class="bg-white rounded-2xl p-6 border border-slate-200 space-y-3">
+        <h2 class="text-lg font-bold text-slate-900">${escapeHtml(regionName)} 인근 실제 시공 사례</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          ${localPosts
+            .map((post) => {
+              const thumb = getSafeStaticImageUrl(post.coverImage || post.afterImage);
+              return `
+          <article class="rounded-xl border border-slate-200 overflow-hidden bg-slate-50">
+            ${thumb ? `<img src="${escapeAttr(thumb)}" alt="${escapeAttr(`[${post.region}] ${post.title}`)}" class="w-full aspect-[16/10] object-cover" loading="lazy" />` : ''}
+            <div class="p-3 space-y-1">
+              <div class="text-[11px] font-bold text-blue-600">${escapeHtml(post.region)} · ${escapeHtml(post.category)}</div>
+              <h3 class="text-sm font-bold text-slate-900">
+                <a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: post.id }, siteData))}" class="hover:text-blue-600">${escapeHtml(post.title)}</a>
+              </h3>
+              <p class="text-xs text-slate-600">${escapeHtml(post.excerpt)}</p>
+            </div>
+          </article>`;
+            })
+            .join('')}
+        </div>
+      </section>`
+          : ''
+      }
+
+      ${
+        localReviews.length > 0
+          ? `
+      <section class="bg-white rounded-2xl p-6 border border-slate-200 space-y-3">
+        <h2 class="text-lg font-bold text-slate-900">${escapeHtml(regionName)} 고객 실제 이용 후기</h2>
+        <ul class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm text-slate-700">
+          ${localReviews
+            .map(
+              (rv) => `
+          <li class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <p class="text-xs leading-relaxed">"${escapeHtml(rv.content)}"</p>
+            <div class="text-[11px] font-bold text-slate-500">${escapeHtml(maskReviewAuthor(rv.author))}${rv.region ? ` · ${escapeHtml(rv.region)}` : ''}</div>
+          </li>`
+            )
+            .join('')}
+        </ul>
+      </section>`
+          : ''
+      }
 
       <section class="bg-white rounded-2xl p-6 border border-slate-200">
         <h2 class="text-lg font-bold text-slate-900 mb-4">${escapeHtml(regionName)} ${escapeHtml(service.title)} 자주 묻는 질문</h2>
@@ -382,7 +587,7 @@ function renderMatrixSection(regionName: string, service: ServiceItem, siteData:
           ${siblingServices
             .map(
               (other) =>
-                `<a href="${escapeAttr(getRoutePath({ type: 'matrix', regionName, serviceId: other.id }))}" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 font-bold">${escapeHtml(regionName)} ${escapeHtml(other.title)}</a>`
+                `<a href="${escapeAttr(getRoutePath({ type: 'matrix', regionName, serviceId: other.id }, siteData))}" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 font-bold">${escapeHtml(regionName)} ${escapeHtml(other.title)}</a>`
             )
             .join('')}
         </nav>
@@ -411,16 +616,20 @@ function renderGalleryListSection(siteData: SiteData): string {
       </section>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
         ${gallery.posts
-          .map(
-            (post) => `
-        <article class="bg-white rounded-2xl p-5 border border-slate-200 space-y-2">
-          <div class="text-xs text-slate-500">${escapeHtml(post.category)} · ${escapeHtml(post.region)} · ${escapeHtml(post.date)}</div>
-          <h2 class="text-lg font-bold text-slate-900">
-            <a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: post.id }))}" class="hover:text-blue-600">${escapeHtml(post.title)}</a>
-          </h2>
-          <p class="text-sm text-slate-600 leading-relaxed">${escapeHtml(post.excerpt)}</p>
-        </article>`
-          )
+          .map((post) => {
+            const thumb = getSafeStaticImageUrl(post.coverImage || post.afterImage);
+            return `
+        <article class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          ${thumb ? `<img src="${escapeAttr(thumb)}" alt="${escapeAttr(`[${post.region}] ${post.title}`)}" class="w-full aspect-[16/10] object-cover" loading="lazy" />` : ''}
+          <div class="p-5 space-y-2">
+            <div class="text-xs text-slate-500">${escapeHtml(post.category)} · ${escapeHtml(post.region)} · ${escapeHtml(post.date)}</div>
+            <h2 class="text-lg font-bold text-slate-900">
+              <a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: post.id }, siteData))}" class="hover:text-blue-600">${escapeHtml(post.title)}</a>
+            </h2>
+            <p class="text-sm text-slate-600 leading-relaxed">${escapeHtml(post.excerpt)}</p>
+          </div>
+        </article>`;
+          })
           .join('')}
       </div>
     </main>
@@ -440,10 +649,13 @@ function renderGalleryDetailSection(postId: string, siteData: SiteData): string 
       if (block.type === 'text') {
         return `<p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(block.text)}</p>`;
       }
-      return `<figure class="space-y-1"><img src="${escapeAttr(block.url)}" alt="${escapeAttr(block.caption || post.title)}" class="w-full rounded-xl" />${
+      const imgUrl = getSafeStaticImageUrl(block.url);
+      if (!imgUrl) return '';
+      return `<figure class="space-y-1"><img src="${escapeAttr(imgUrl)}" alt="${escapeAttr(block.caption || `[${post.region}] ${post.title}`)}" class="w-full rounded-xl" loading="lazy" />${
         block.caption ? `<figcaption class="text-xs text-slate-500">${escapeHtml(block.caption)}</figcaption>` : ''
       }</figure>`;
     })
+    .filter(Boolean)
     .join('');
 
   return `
@@ -495,7 +707,7 @@ function renderGalleryDetailSection(postId: string, siteData: SiteData): string 
           ${otherPosts
             .map(
               (other) =>
-                `<li><a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: other.id }))}" class="text-blue-600 font-semibold hover:underline">[${escapeHtml(other.region)}] ${escapeHtml(other.title)}</a></li>`
+                `<li><a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: other.id }, siteData))}" class="text-blue-600 font-semibold hover:underline">[${escapeHtml(other.region)}] ${escapeHtml(other.title)}</a></li>`
             )
             .join('')}
         </ul>
@@ -508,10 +720,14 @@ function renderGalleryDetailSection(postId: string, siteData: SiteData): string 
 
 function renderHomeSection(siteData: SiteData): string {
   const { hero, services, process, gallery, pricing, reviews, faq, regions, company } = siteData;
+  const indexedRegions = getIndexedRegions(siteData);
+  const heroBgUrl = getSafeStaticImageUrl(hero.afterImage);
+
   return `
   <main class="bg-white">
-    <section class="bg-slate-950 text-white py-16 px-4 sm:px-6">
-      <div class="max-w-5xl mx-auto space-y-4">
+    <section class="relative bg-slate-950 text-white py-20 px-4 sm:px-6 overflow-hidden">
+      ${heroBgUrl ? `<img src="${escapeAttr(heroBgUrl)}" alt="${escapeAttr(`${company.name} 유리창청소·외벽청소 메인 배경`)}" class="absolute inset-0 w-full h-full object-cover opacity-30" />` : ''}
+      <div class="relative max-w-5xl mx-auto space-y-4">
         <span class="inline-block text-xs font-bold text-sky-400">${escapeHtml(hero.badgeText)}</span>
         <h1 class="text-3xl sm:text-5xl font-black leading-tight">${escapeHtml(hero.title).replace(/\n/g, '<br />')}</h1>
         <p class="text-sm sm:text-base text-slate-300 leading-relaxed">${escapeHtml(hero.subtitle).replace(/\n/g, '<br />')}</p>
@@ -542,15 +758,19 @@ function renderHomeSection(siteData: SiteData): string {
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         ${services.items
-          .map(
-            (srv) => `
-        <article class="rounded-2xl p-5 border border-slate-200 bg-white space-y-2">
-          <h3 class="text-lg font-bold text-slate-900">
-            <a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: srv.id }))}" class="hover:text-blue-600">${escapeHtml(srv.title)}</a>
-          </h3>
-          <p class="text-sm text-slate-600">${escapeHtml(srv.description)}</p>
-        </article>`
-          )
+          .map((srv) => {
+            const srvImg = getSafeStaticImageUrl(srv.image || srv.detail.afterImage);
+            return `
+        <article class="rounded-2xl border border-slate-200 bg-white overflow-hidden">
+          ${srvImg ? `<img src="${escapeAttr(srvImg)}" alt="${escapeAttr(`${srv.title} 전문 시공`)}" class="w-full aspect-[16/10] object-cover" loading="lazy" />` : ''}
+          <div class="p-5 space-y-2">
+            <h3 class="text-lg font-bold text-slate-900">
+              <a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: srv.id }, siteData))}" class="hover:text-blue-600">${escapeHtml(srv.title)}</a>
+            </h3>
+            <p class="text-sm text-slate-600">${escapeHtml(srv.description)}</p>
+          </div>
+        </article>`;
+          })
           .join('')}
       </div>
     </section>
@@ -582,16 +802,20 @@ function renderHomeSection(siteData: SiteData): string {
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         ${gallery.posts
           .slice(0, 6)
-          .map(
-            (post) => `
-        <article class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-          <div class="text-xs text-slate-500">${escapeHtml(post.category)} · ${escapeHtml(post.region)}</div>
-          <h3 class="font-bold text-slate-900 text-sm">
-            <a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: post.id }))}" class="hover:text-blue-600">${escapeHtml(post.title)}</a>
-          </h3>
-          <p class="text-xs text-slate-600">${escapeHtml(post.excerpt)}</p>
-        </article>`
-          )
+          .map((post) => {
+            const thumb = getSafeStaticImageUrl(post.coverImage || post.afterImage);
+            return `
+        <article class="rounded-xl bg-slate-50 border border-slate-200 overflow-hidden">
+          ${thumb ? `<img src="${escapeAttr(thumb)}" alt="${escapeAttr(`[${post.region}] ${post.title}`)}" class="w-full aspect-[16/10] object-cover" loading="lazy" />` : ''}
+          <div class="p-4 space-y-1">
+            <div class="text-xs text-slate-500">${escapeHtml(post.category)} · ${escapeHtml(post.region)}</div>
+            <h3 class="font-bold text-slate-900 text-sm">
+              <a href="${escapeAttr(getRoutePath({ type: 'gallery_detail', postId: post.id }, siteData))}" class="hover:text-blue-600">${escapeHtml(post.title)}</a>
+            </h3>
+            <p class="text-xs text-slate-600">${escapeHtml(post.excerpt)}</p>
+          </div>
+        </article>`;
+          })
           .join('')}
       </div>
     </section>
@@ -616,10 +840,7 @@ function renderHomeSection(siteData: SiteData): string {
         ${reviews.items
           .slice(0, 8)
           .map((rv) => {
-            const rawAuthor = (rv.author || '고객').trim();
-            const maskedAuthor =
-              rawAuthor.length >= 2 ? `${rawAuthor.slice(0, 1)}**` : rawAuthor;
-            const label = [maskedAuthor, rv.region].filter(Boolean).join(' · ');
+            const label = [maskReviewAuthor(rv.author), rv.region].filter(Boolean).join(' · ');
             return `<li class="p-4 rounded-xl bg-slate-50 border border-slate-200">"${escapeHtml(rv.content)}" — ${escapeHtml(label)}</li>`;
           })
           .join('')}
@@ -644,11 +865,11 @@ function renderHomeSection(siteData: SiteData): string {
     <section id="regions" class="max-w-6xl mx-auto px-4 sm:px-6 py-10 border-t border-slate-100 space-y-4">
       <h2 class="text-2xl font-extrabold text-slate-900">${escapeHtml(regions.sectionTitle)}</h2>
       <p class="text-sm text-slate-600">${escapeHtml(regions.sectionSubtitle)}</p>
-      <nav aria-label="전체 서비스 지역" class="flex flex-wrap gap-2 text-xs">
-        ${regions.list
+      <nav aria-label="핵심 서비스 지역" class="flex flex-wrap gap-2 text-xs">
+        ${indexedRegions
           .map(
             (reg) =>
-              `<a href="${escapeAttr(getRoutePath({ type: 'region', regionName: reg }))}" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold">${escapeHtml(reg)}</a>`
+              `<a href="${escapeAttr(getRoutePath({ type: 'region', regionName: reg }, siteData))}" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 font-semibold">${escapeHtml(reg)}</a>`
           )
           .join('')}
       </nav>
@@ -662,7 +883,7 @@ export function buildPrerenderBodyHtml(
   _meta?: ResolvedSeoMeta
 ): string {
   const effective = resolveEffectiveRoute(route, siteData);
-  const header = renderSiteHeader(siteData);
+  const header = renderSiteHeader(siteData, effective.type === 'home');
   const footer = renderSiteFooter(siteData);
 
   let bodyContent = '';
