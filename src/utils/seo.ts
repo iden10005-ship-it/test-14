@@ -48,6 +48,22 @@ export function isRegionIndexed(regionName: string, siteData: SiteData = INITIAL
   return Boolean(siteData.regions?.details?.[clean]);
 }
 
+/**
+ * Returns true if the region is an official administrative district (시/구/군)
+ * rather than a commercial/downtown/new-town hub (e.g. 판교, 범계, 평촌, 배곧, 동탄, 광교, 산본, 미사, 위례, 인덕원, 송도, 청라).
+ * Commercial hub pages remain live, prerendered, and indexed in sitemap.xml for external search discovery,
+ * while being hidden from public service-area directory listings.
+ */
+export function isAdministrativeDistrictRegion(regionName: string): boolean {
+  const clean = (regionName || '').trim();
+  if (!clean) return false;
+  return /(시|구|군)$/.test(clean);
+}
+
+export function filterPublicServiceRegions(regions: ReadonlyArray<string>): string[] {
+  return regions.filter(isAdministrativeDistrictRegion);
+}
+
 export function isRouteIndexable(route: PageRoute, siteData: SiteData = INITIAL_SITE_DATA): boolean {
   switch (route.type) {
     case 'home':
@@ -369,8 +385,8 @@ function buildServiceFaqEntities(
       a: `${service.detail.priceGuide}. ${siteData.company.name}은(는) 현장 사진 또는 무료 방문 실측을 통해 추가 비용 없는 투명한 확정 견적을 안내해 드립니다.`,
     },
     {
-      q: `${targetSubject} 작업 시간과 A/S 보증은 어떻게 되나요?`,
-      a: `${service.detail.duration}이며, 작업 완료 후 고객 검수 및 ${siteData.company.asPeriod}일 이내 무상 A/S와 영업배상책임보험을 보장합니다.`,
+      q: `${targetSubject} 작업 시간과 안전·배상책임보험은 어떻게 되나요?`,
+      a: `${service.detail.duration}이며, 작업 완료 후 현장 고객 검수와 영업배상책임보험을 통해 안전하게 시공합니다.`,
     },
   ];
   if (regionContext) {
@@ -420,7 +436,7 @@ export function buildServicePageSeo(service: ServiceItem, siteData: SiteData): R
 
   let description = `${service.title} 전문 ${company.name}. ${summaryBody}${
     audienceText ? ` (${audienceText})` : ''
-  }. ${detailMeta ? `${detailMeta}. ` : ''}${company.region} 무료 출장견적·${company.asPeriod}일 A/S.`;
+  }. ${detailMeta ? `${detailMeta}. ` : ''}${company.region} 무료 출장견적·배상책임보험 가입.`;
   description = clampText(description, 155);
 
   const keywords = dedupeKeywords(
@@ -509,7 +525,7 @@ export function buildServicePageSeo(service: ServiceItem, siteData: SiteData): R
         additionalProperty: [
           { '@type': 'PropertyValue', name: '평균 소요 시간', value: service.detail.duration },
           { '@type': 'PropertyValue', name: '예상 견적 기준', value: service.detail.priceGuide },
-          { '@type': 'PropertyValue', name: '무상 A/S 보증', value: `${company.asPeriod}일` },
+          { '@type': 'PropertyValue', name: '배상책임보험', value: '영업배상책임보험 1억원 가입' },
           ...(service.detail.equipment.length > 0
             ? [
                 {
@@ -703,7 +719,6 @@ function buildRegionLocalBusinessNode(options: {
     additionalProperty: [
       { '@type': 'PropertyValue', name: '출장 방문 지역', value: metro.displayRegion },
       { '@type': 'PropertyValue', name: '방문 실측 일정', value: leadTime },
-      { '@type': 'PropertyValue', name: '무상 A/S 보증', value: `${company.asPeriod}일` },
       { '@type': 'PropertyValue', name: '배상책임보험', value: '영업배상책임보험 1억원 가입' },
       ...(popularComplexes.length > 0
         ? [
@@ -745,8 +760,8 @@ function buildRegionFaqEntities(options: {
       a: `창문 수량과 유리 면적, 오염 정도(물때·백시멘트 등), 작업 높이를 기준으로 산정됩니다. 아파트 외창은 24~34평 기준 240,000원~, 상가 통유리는 ㎡당 8,000원~ 기준이며 사진 또는 무료 방문 견적을 안내해 드립니다.`,
     },
     {
-      q: `${cleanRegion} 고층 작업 시 아래층 물 피해나 배상보험·A/S는 어떻게 되나요?`,
-      a: `${company.name}은(는) 고밀도 거품 도포 후 스퀴지로 즉시 회수하는 무낙수 공법과 흡수 보양 매트를 사용하며, 1억원 영업배상책임보험 가입 및 시공 후 ${company.asPeriod}일 이내 무상 A/S를 보장합니다.`,
+      q: `${cleanRegion} 고층 작업 시 아래층 물 피해나 배상보험은 어떻게 되나요?`,
+      a: `${company.name}은(는) 고밀도 거품 도포 후 스퀴지로 즉시 회수하는 무낙수 공법과 흡수 보양 매트를 사용하며, 1억원 영업배상책임보험 가입으로 안전하게 시공합니다.`,
     },
     ...(notice
       ? [
@@ -813,7 +828,7 @@ export function buildRegionPageSeo(
     const areaList = subDistricts.length > 0 ? `(${subDistricts.slice(0, 3).join('·')})` : '전지역';
     const complexHighlight =
       popularComplexes.length > 0 ? ` ${popularComplexes.slice(0, 2).join('·')} 출장.` : '';
-    const descBody = `${metro.displayRegion} ${areaList} ${matchedService.title} 직영 시공.${complexHighlight} ${matchedService.description} ${leadTime} · ${matchedService.detail.priceGuide} · ${company.asPeriod}일 A/S.`;
+    const descBody = `${metro.displayRegion} ${areaList} ${matchedService.title} 직영 시공.${complexHighlight} ${matchedService.description} ${leadTime} · ${matchedService.detail.priceGuide} · 배상책임보험 가입.`;
     const description = clampText(descBody, 155);
 
     const keywords = dedupeKeywords(
@@ -946,11 +961,11 @@ export function buildRegionPageSeo(
       popularComplexes.length > 0 ? ` ${popularComplexes.slice(0, 2).join('·')} 등` : '';
     description = `${metro.displayRegion}${areaList} ${detail.description}.${complexSnippet} ${
       customServiceLabel ? `${customServiceLabel} · ` : ''
-    }${serviceHighlight} 직영 시공, ${detail.leadTime}. 배상보험·${company.asPeriod}일 A/S.`;
+    }${serviceHighlight} 직영 시공, ${detail.leadTime}. 영업배상책임보험 가입.`;
   } else {
     description = `${metro.metroFull} ${cleanRegion} 전지역 ${
       customServiceLabel ? `${customServiceLabel}·` : ''
-    }${serviceHighlight}·간판·어닝청소 전문 ${company.name}. ${leadTime}, 배상책임보험·${company.asPeriod}일 A/S 보장.`;
+    }${serviceHighlight}·간판·어닝청소 전문 ${company.name}. ${leadTime}, 영업배상책임보험 가입.`;
   }
   description = clampText(description, 155);
 
@@ -1032,7 +1047,7 @@ export function buildRegionPageSeo(
         offers: {
           '@type': 'Offer',
           priceCurrency: 'KRW',
-          description: `${leadTime} · 무료 방문 견적 · ${company.asPeriod}일 무상 A/S`,
+          description: `${leadTime} · 무료 방문 견적 · 영업배상책임보험 가입`,
           availability: 'https://schema.org/InStock',
         },
       },
@@ -1099,7 +1114,7 @@ export function buildMatrixPageSeo(
   const areaSnippet = subDistricts.length > 0 ? `(${subDistricts.slice(0, 3).join('·')})` : '전지역';
   const complexSnippet =
     popularComplexes.length > 0 ? ` ${popularComplexes.slice(0, 2).join('·')} 출장.` : '';
-  const descBody = `${metro.displayRegion} ${areaSnippet} ${service.title} 직영 출장.${complexSnippet} ${service.description} ${leadTime} · ${service.detail.priceGuide} · ${company.asPeriod}일 A/S.`;
+  const descBody = `${metro.displayRegion} ${areaSnippet} ${service.title} 직영 출장.${complexSnippet} ${service.description} ${leadTime} · ${service.detail.priceGuide} · 배상책임보험 가입.`;
   const description = clampText(descBody, 155);
 
   const keywords = dedupeKeywords(
@@ -1205,7 +1220,7 @@ export function buildMatrixPageSeo(
           { '@type': 'PropertyValue', name: '출장 방문 일정', value: leadTime },
           { '@type': 'PropertyValue', name: '평균 소요 시간', value: service.detail.duration },
           { '@type': 'PropertyValue', name: '예상 견적 기준', value: service.detail.priceGuide },
-          { '@type': 'PropertyValue', name: '무상 A/S 보증', value: `${company.asPeriod}일` },
+          { '@type': 'PropertyValue', name: '배상책임보험', value: '영업배상책임보험 1억원 가입' },
           ...(popularComplexes.length > 0
             ? [
                 {

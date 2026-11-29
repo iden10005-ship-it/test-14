@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { EditableText } from '@/src/components/admin/EditableText';
-import { getRoutePath } from '@/src/utils/seo';
+import { filterPublicServiceRegions, getRoutePath } from '@/src/utils/seo';
 
 interface RegionsSectionProps {
   sectionTitle: string;
@@ -42,16 +42,16 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
   const [expanded, setExpanded] = useState(false);
   const [newRegionName, setNewRegionName] = useState('');
 
-  const seoulCount = regions.filter((r) => SEOUL_DISTRICTS.includes(r)).length || 25;
-  const incheonList = regions.filter((r) => r.startsWith('인천'));
+  const visibleRegions = filterPublicServiceRegions(regions);
+  const seoulCount = visibleRegions.filter((r) => SEOUL_DISTRICTS.includes(r)).length || 25;
+  const incheonList = visibleRegions.filter((r) => r.startsWith('인천'));
   const seoulFeatured = ['강남구', '서초구', '송파구', '마포구', '용산구', '영등포구', '노원구', '강동구'];
   const gyeonggiFeatured = [
-    '화성 동탄', '수원 광교', '성남 판교', '안양 범계',
-    '안양 평촌', '안양 인덕원', '군포 산본', '하남 미사',
-    '성남 위례', '시흥 배곧',
+    '성남 분당구', '수원 영통구', '용인 수지구', '고양 일산동구',
+    '안양 동안구', '부천 원미구', '화성시', '하남시',
   ];
   const incheonFeatured =
-    incheonList.length > 0 ? incheonList : ['인천 연수구', '인천 송도', '인천 서구', '인천 청라', '인천 부평구'];
+    incheonList.length > 0 ? incheonList : ['인천 연수구', '인천 서구', '인천 부평구'];
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,7 +135,7 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
               <div className="flex items-center justify-between mb-4">
                 <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 font-extrabold text-xs border border-emerald-200/60 flex items-center gap-1">
                   <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>경기 주요 신도시 전역</span>
+                  <span>경기 주요 시·구 전역</span>
                 </span>
                 <span className="text-xs font-bold text-slate-500">전담팀 배정</span>
               </div>
@@ -143,7 +143,7 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
                 경기도 주요 지역
               </h3>
               <p className="text-[14px] sm:text-sm text-slate-600 leading-relaxed mb-4">
-                수원·성남(분당)·용인(수지)·고양(일산)·부천·하남·안양·화성·평택 등 수도권 신도시 및 구/시 전역
+                수원·성남(분당)·용인(수지)·고양(일산)·부천·안양·화성·하남·평택 등 경기도 주요 시·구 전역
               </p>
               <div className="flex flex-wrap gap-1.5 mb-4">
                 {gyeonggiFeatured.map((city) => (
@@ -177,7 +177,7 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
               <div className="flex items-center justify-between mb-4">
                 <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 font-extrabold text-xs border border-indigo-200/60 flex items-center gap-1">
                   <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>인천 송도·청라·부평 신도시</span>
+                  <span>인천 주요 자치구 전역</span>
                 </span>
                 <span className="text-xs font-bold text-slate-500">초발수 코팅</span>
               </div>
@@ -185,7 +185,7 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
                 인천광역시
               </h3>
               <p className="text-[14px] sm:text-sm text-slate-600 leading-relaxed mb-4">
-                송도국제도시(연수구)·청라/검단(서구)·부평구 등 서해 해풍 및 염분 방지 나노 불소 코팅 특화
+                인천 연수구·서구·부평구 등 서해 해풍 및 염분 방지 나노 불소 코팅 특화
               </p>
               <div className="flex flex-wrap gap-1.5 mb-4">
                 {incheonFeatured.map((district) => (
@@ -237,10 +237,10 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
               <div>
                 <h4 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
                   <MapPin className="w-4 h-4 text-blue-600" />
-                  <span>전체 서비스 지역 세부 정보 ({regions.length}개 지역)</span>
+                  <span>전체 서비스 지역 세부 정보 ({visibleRegions.length}개 지역)</span>
                 </h4>
                 <p className="text-[13px] sm:text-sm text-slate-500 mt-1">
-                  각 지역을 클릭하여 전용 상세페이지를 확인하거나, 지역별 맞춤 견적을 바로 요청할 수 있습니다.
+                  각 시·구 단위를 클릭하여 전용 상세페이지를 확인하거나, 지역별 맞춤 견적을 바로 요청할 수 있습니다.
                 </p>
               </div>
 
@@ -256,40 +256,43 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
             </div>
 
             <div className="flex flex-wrap gap-2">
-                  {regions.map((region, idx) => (
-                    <span
-                      key={`${region}-${idx}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 text-[13px] sm:text-sm font-semibold border border-slate-200/80 transition-colors group"
-                    >
-                      <a
-                        href={getRoutePath({ type: 'region', regionName: region })}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          onViewRegion(region);
-                        }}
-                        className="inline-flex items-center gap-1.5 cursor-pointer"
+                  {visibleRegions.map((region) => {
+                    const originalIdx = regions.indexOf(region);
+                    return (
+                      <span
+                        key={`${region}-${originalIdx}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-blue-50 text-slate-800 hover:text-blue-700 text-[13px] sm:text-sm font-semibold border border-slate-200/80 transition-colors group"
                       >
-                        <MapPin className="w-3 h-3 text-blue-500 shrink-0" />
-                        <span>{region}</span>
-                        <span className="text-[10px] text-slate-300 group-hover:text-blue-600 font-extrabold">
-                          →
-                        </span>
-                      </a>
-                      {isEditMode && (
-                        <button
-                          type="button"
+                        <a
+                          href={getRoutePath({ type: 'region', regionName: region })}
                           onClick={(e) => {
-                            e.stopPropagation();
-                            onRemoveRegion(idx);
+                            e.preventDefault();
+                            onViewRegion(region);
                           }}
-                          className="ml-0.5 p-0.5 text-slate-400 hover:text-red-500 rounded-full cursor-pointer"
-                          title="지역 삭제"
+                          className="inline-flex items-center gap-1.5 cursor-pointer"
                         >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </span>
-                  ))}
+                          <MapPin className="w-3 h-3 text-blue-500 shrink-0" />
+                          <span>{region}</span>
+                          <span className="text-[10px] text-slate-300 group-hover:text-blue-600 font-extrabold">
+                            →
+                          </span>
+                        </a>
+                        {isEditMode && originalIdx >= 0 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onRemoveRegion(originalIdx);
+                            }}
+                            className="ml-0.5 p-0.5 text-slate-400 hover:text-red-500 rounded-full cursor-pointer"
+                            title="지역 삭제"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </span>
+                    );
+                  })}
                 </div>
 
                 {isEditMode && (
@@ -301,7 +304,7 @@ export const RegionsSection: React.FC<RegionsSectionProps> = ({
                       type="text"
                       value={newRegionName}
                       onChange={(e) => setNewRegionName(e.target.value)}
-                      placeholder="예: 하남시 미사동"
+                      placeholder="예: 인천 남동구"
                       className="px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500 flex-1"
                     />
                     <button

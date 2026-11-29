@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Compass, Layers, MapPin } from 'lucide-react';
 import type { CompanyInfo, GalleryPost, PageRoute, ServiceItem } from '@/src/types/clearworks';
 import { normalizeRegionToDetailKey } from '@/src/utils/galleryRegions';
+import { filterPublicServiceRegions } from '@/src/utils/seo';
 
 interface RegionServiceNavigatorProps {
   currentRoute: PageRoute;
@@ -24,7 +25,8 @@ export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
   onNavigateService,
   onNavigateMatrix,
 }) => {
-  const defaultRegion = regions[0] || '강남구';
+  const publicRegions = useMemo(() => filterPublicServiceRegions(regions), [regions]);
+  const defaultRegion = publicRegions[0] || regions[0] || '강남구';
   const defaultServiceId = services[0]?.id || 'srv-1';
 
   const derivedRegion = useMemo(() => {
@@ -32,13 +34,13 @@ export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
       return currentRoute.regionName;
     }
     if (currentRoute.type === 'gallery_detail' && activePost?.region) {
-      const normalized = normalizeRegionToDetailKey(activePost.region, regions);
-      if (normalized && regions.includes(normalized)) {
+      const normalized = normalizeRegionToDetailKey(activePost.region, publicRegions);
+      if (normalized && publicRegions.includes(normalized)) {
         return normalized;
       }
     }
     return defaultRegion;
-  }, [currentRoute, activePost?.region, regions, defaultRegion]);
+  }, [currentRoute, activePost?.region, publicRegions, defaultRegion]);
 
   const derivedServiceId = useMemo(() => {
     if (currentRoute.type === 'service' || currentRoute.type === 'matrix') {
@@ -49,6 +51,13 @@ export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
 
   const [selectedRegion, setSelectedRegion] = useState<string>(derivedRegion);
   const [selectedServiceId, setSelectedServiceId] = useState<string>(derivedServiceId);
+
+  const selectOptions = useMemo(() => {
+    if (selectedRegion && !publicRegions.includes(selectedRegion)) {
+      return [selectedRegion, ...publicRegions];
+    }
+    return publicRegions;
+  }, [publicRegions, selectedRegion]);
 
   useEffect(() => {
     setSelectedRegion(derivedRegion);
@@ -167,7 +176,7 @@ export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
                 onChange={(e) => handleRegionChange(e.target.value)}
                 className="w-full sm:w-32 bg-transparent text-xs font-bold text-slate-800 focus:outline-none cursor-pointer pr-1"
               >
-                {regions.map((reg) => (
+                {selectOptions.map((reg) => (
                   <option key={reg} value={reg}>
                     {reg}
                   </option>

@@ -15,6 +15,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { RegionServicesGrid } from '@/src/components/RegionServicesGrid';
 import { SmoothImage } from '@/src/components/SmoothImage';
 import { EditableText } from '@/src/components/admin/EditableText';
 import { INITIAL_SITE_DATA } from '@/src/data/clearworksData';
@@ -327,6 +328,15 @@ export const RegionDetailPage: React.FC<RegionDetailPageProps> = ({
           </div>
         </div>
 
+        {/* Region Custom Services Card Grid (reusable across all region detail pages) */}
+        <RegionServicesGrid
+          regionName={regionName}
+          services={allServices}
+          sectionSubtitle={seoContextSiteData.services.sectionSubtitle}
+          siteData={seoContextSiteData}
+          onSelectMatrix={onSelectMatrix}
+        />
+
         {/* SubDistricts & Trust Guarantees */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
           <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-slate-200 shadow-2xs">
@@ -436,10 +446,6 @@ export const RegionDetailPage: React.FC<RegionDetailPageProps> = ({
                 <div className="flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>영업배상책임보험 1억원 가입 완료</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0" />
-                  <span>시공 후 7일 이내 무상 A/S 보증</span>
                 </div>
               </div>
             </div>
