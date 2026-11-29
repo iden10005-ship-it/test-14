@@ -138,10 +138,10 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
         </div>
       </div>
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 sm:space-y-10">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6 sm:space-y-10">
         {/* Hero Card */}
         <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-8 md:p-10 border border-slate-200/90 shadow-xl">
-          <div className="max-w-3xl">
+          <div className="max-w-4xl">
             {(service.badge || isEditMode) && (
               <span className="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold mb-3">
                 <EditableText

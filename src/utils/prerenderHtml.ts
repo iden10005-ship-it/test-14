@@ -423,7 +423,7 @@ function renderServiceDetailSection(
   return `
   <div class="bg-slate-50 min-h-screen">
     <nav aria-label="현재 위치" class="bg-white border-b border-slate-200 py-3 px-4 sm:px-6 text-xs text-slate-600">
-      <div class="max-w-5xl mx-auto flex items-center gap-2">
+      <div class="max-w-6xl mx-auto flex items-center gap-2">
         <a href="/" class="hover:underline">홈</a>
         <span>/</span>
         <span>서비스 안내</span>
@@ -431,7 +431,7 @@ function renderServiceDetailSection(
         <strong class="text-blue-600">${escapeHtml(service.title)}</strong>
       </div>
     </nav>
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <section class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 space-y-3">
         ${service.badge ? `<span class="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">${escapeHtml(service.badge)}</span>` : ''}
         <h1 class="text-2xl sm:text-3xl font-black text-slate-900 leading-snug">${escapeHtml(seoCopy.h1)}</h1>
@@ -601,7 +601,7 @@ function renderRegionSection(
   return `
   <div class="bg-slate-50 min-h-screen">
     <nav aria-label="현재 위치" class="bg-white border-b border-slate-200 py-3 px-4 sm:px-6 text-xs text-slate-600">
-      <div class="max-w-5xl mx-auto flex items-center gap-2">
+      <div class="max-w-6xl mx-auto flex items-center gap-2">
         <a href="/" class="hover:underline">홈</a>
         <span>/</span>
         <span>서비스 지역</span>
@@ -609,7 +609,7 @@ function renderRegionSection(
         <strong class="text-blue-600">[${escapeHtml(regionName)}] 유리창 청소</strong>
       </div>
     </nav>
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <section class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 space-y-3">
         <span class="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-700 text-xs font-bold">${escapeHtml(metro.metroFull)} ${escapeHtml(regionName)} 직영 출장</span>
         <h1 class="text-2xl sm:text-3xl font-black text-slate-900 leading-snug">${escapeHtml(seoCopy.h1)}</h1>
@@ -748,7 +748,7 @@ function renderMatrixSection(
   return `
   <div class="bg-slate-50 min-h-screen">
     <nav aria-label="현재 위치" class="bg-white border-b border-slate-200 py-3 px-4 sm:px-6 text-xs text-slate-600">
-      <div class="max-w-5xl mx-auto flex items-center gap-2">
+      <div class="max-w-6xl mx-auto flex items-center gap-2">
         <a href="/" class="hover:underline">홈</a>
         <span>/</span>
         <a href="${escapeAttr(getRoutePath({ type: 'region', regionName }, siteData))}" class="hover:underline">${escapeHtml(regionName)}</a>
@@ -756,7 +756,7 @@ function renderMatrixSection(
         <a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: service.id }, siteData))}" class="hover:underline">${escapeHtml(service.title)}</a>
       </div>
     </nav>
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <section class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 space-y-3">
         <span class="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold">${escapeHtml(regionName)} 전담팀 직영 출장</span>
         <h1 class="text-2xl sm:text-3xl font-black text-slate-900 leading-snug">${escapeHtml(seoCopy.h1)}</h1>
@@ -901,13 +901,13 @@ function renderGalleryListSection(siteData: SiteData, seoCopy: GeneratedSeoCopy)
   return `
   <div class="bg-slate-50 min-h-screen">
     <nav aria-label="현재 위치" class="bg-white border-b border-slate-200 py-3 px-4 sm:px-6 text-xs text-slate-600">
-      <div class="max-w-5xl mx-auto flex items-center gap-2">
+      <div class="max-w-6xl mx-auto flex items-center gap-2">
         <a href="/" class="hover:underline">홈</a>
         <span>/</span>
         <strong class="text-blue-600">현장 작업 갤러리</strong>
       </div>
     </nav>
-    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <section class="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200 space-y-2.5">
         <h1 class="text-2xl sm:text-3xl font-black text-slate-900 leading-snug">${escapeHtml(seoCopy.h1)}</h1>
         <p class="text-sm font-bold text-blue-600">${escapeHtml(seoCopy.leadSummary)}</p>
@@ -1052,7 +1052,7 @@ function renderHomeSection(siteData: SiteData, seoCopy: GeneratedSeoCopy): strin
   <main class="bg-white">
     <section class="relative bg-slate-950 text-white py-20 px-4 sm:px-6 overflow-hidden">
       ${heroBgUrl ? `<img src="${escapeAttr(heroBgUrl)}" alt="${escapeAttr(`${company.name} 유리창청소·외벽청소 메인 배경`)}" class="absolute inset-0 w-full h-full object-cover opacity-30" />` : ''}
-      <div class="relative max-w-5xl mx-auto space-y-4">
+      <div class="relative max-w-6xl mx-auto space-y-4">
         <span class="inline-block text-xs font-bold text-sky-400">${escapeHtml(hero.badgeText)}</span>
         <h1 class="text-3xl sm:text-5xl font-black leading-tight">${escapeHtml(seoCopy.h1)}</h1>
         <p class="text-sm sm:text-base text-slate-200 leading-relaxed font-semibold">${escapeHtml(seoCopy.leadSummary)}</p>
