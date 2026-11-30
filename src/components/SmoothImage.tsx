@@ -7,6 +7,7 @@ export interface SmoothImageProps extends React.ImgHTMLAttributes<HTMLImageEleme
   skeletonClassName?: string;
   minSkeletonHeightClass?: string;
   fallback?: React.ReactNode;
+  immediate?: boolean;
 }
 
 const loadedSrcCache = new Set<string>();
@@ -24,13 +25,14 @@ const SmoothImageInner: React.FC<SmoothImageInnerProps> = ({
   skeletonClassName = '',
   minSkeletonHeightClass = '',
   fallback,
+  immediate = false,
   onLoad,
   onError,
   referrerPolicy = 'no-referrer',
   ...rest
 }) => {
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const [loaded, setLoaded] = useState<boolean>(() => loadedSrcCache.has(src));
+  const [loaded, setLoaded] = useState<boolean>(() => immediate || loadedSrcCache.has(src));
   const [failed, setFailed] = useState<boolean>(false);
 
   const markLoaded = useCallback(() => {
@@ -118,9 +120,11 @@ const SmoothImageInner: React.FC<SmoothImageInnerProps> = ({
           setFailed(true);
           onError?.(e);
         }}
-        className={`${className} cw-img-fade ${
-          loaded ? 'cw-img-loaded' : ''
-        }`.trim()}
+        className={
+          immediate
+            ? className
+            : `${className} cw-img-fade ${loaded ? 'cw-img-loaded' : ''}`.trim()
+        }
         {...rest}
       />
     </div>
@@ -134,6 +138,7 @@ export const SmoothImage: React.FC<SmoothImageProps> = ({
   skeletonClassName = '',
   minSkeletonHeightClass = '',
   fallback,
+  immediate = false,
   ...rest
 }) => {
   if (!src) {
@@ -161,6 +166,7 @@ export const SmoothImage: React.FC<SmoothImageProps> = ({
       skeletonClassName={skeletonClassName}
       minSkeletonHeightClass={minSkeletonHeightClass}
       fallback={fallback}
+      immediate={immediate}
       {...rest}
     />
   );

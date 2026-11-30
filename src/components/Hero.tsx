@@ -40,6 +40,29 @@ export const Hero: React.FC<HeroProps> = ({
   const resolvedBgUrl = resolveAssetUrl(rawBgUrl);
   const smsDigits = company.phone.replace(/[^0-9]/g, '');
 
+  const renderResponsiveHeroTitle = (rawTitle: string): React.ReactNode => {
+    const lines = rawTitle.split('\n');
+    return lines.map((line, lineIdx) => {
+      const mobileLeadMatch =
+        lineIdx === 0 ? line.match(/^(서울[·\s]+수도권)\s+(.+)$/) : null;
+      return (
+        <React.Fragment key={lineIdx}>
+          {lineIdx > 0 && <br />}
+          {mobileLeadMatch ? (
+            <>
+              <span>{mobileLeadMatch[1]}</span>
+              <br className="sm:hidden" />
+              <span className="hidden sm:inline"> </span>
+              <span>{mobileLeadMatch[2]}</span>
+            </>
+          ) : (
+            line
+          )}
+        </React.Fragment>
+      );
+    });
+  };
+
   const statIcons = [
     <CheckCircle2 key="s1" className="w-5 h-5 text-blue-600" />,
     <Award key="s2" className="w-5 h-5 text-indigo-600" />,
@@ -56,6 +79,7 @@ export const Hero: React.FC<HeroProps> = ({
           alt="클리어웍스 서울·수도권 유리창청소 전경"
           fetchPriority="high"
           decoding="sync"
+          immediate
           wrapperClassName="absolute inset-0 overflow-hidden"
           skeletonTone="dark"
           className="w-full h-full object-cover object-center scale-[1.01]"
@@ -86,9 +110,10 @@ export const Hero: React.FC<HeroProps> = ({
               />
             </div>
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-[1.18] mb-5 sm:mb-6 md:mb-7 whitespace-pre-line drop-shadow-sm max-w-2xl">
+            <h1 className="text-[30px] sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-[1.2] mb-5 sm:mb-6 md:mb-7 whitespace-pre-line break-keep [text-wrap:normal] drop-shadow-sm max-w-2xl">
               <EditableText
                 value={hero.title}
+                displayNode={renderResponsiveHeroTitle(hero.title)}
                 onSave={(v) => onUpdateHero('title', v)}
                 isEditMode={isEditMode}
                 label="메인 헤드라인 수정"
@@ -97,7 +122,7 @@ export const Hero: React.FC<HeroProps> = ({
               />
             </h1>
 
-            <div className="text-[16px] sm:text-[18px] md:text-[21px] text-white/95 leading-[1.65] font-medium mb-0 md:mb-7 max-w-2xl whitespace-pre-line drop-shadow-sm">
+            <div className="text-[clamp(12px,3.45vw,15px)] sm:text-[18px] md:text-[21px] tracking-[-0.025em] sm:tracking-normal text-white/95 leading-[1.65] font-medium mb-0 md:mb-7 max-w-2xl whitespace-pre-line break-keep drop-shadow-sm">
               <EditableText
                 value={hero.subtitle}
                 onSave={(v) => onUpdateHero('subtitle', v)}

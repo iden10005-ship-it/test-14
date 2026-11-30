@@ -356,31 +356,37 @@ function renderKeywordTopicsSection(keywords: string[], heading = '관련 주요
       </section>`.trim();
 }
 
-function renderSiteHeader(siteData: SiteData, isHeroOverlay = false): string {
+function renderSiteHeader(siteData: SiteData, _isHeroOverlay = false): string {
   const { company, services } = siteData;
-  const headerClass = isHeroOverlay
-    ? 'bg-slate-950/95 border-b border-white/10 text-white'
-    : 'bg-white border-b border-slate-200 text-slate-900';
-  const navLinkClass = isHeroOverlay
-    ? 'text-slate-200 hover:text-white'
-    : 'text-slate-700 hover:text-blue-600';
 
   return `
-  <header class="${headerClass}">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-      <a href="/" class="text-lg font-extrabold tracking-tight">${escapeHtml(company.name)}</a>
-      <nav aria-label="주요 메뉴" class="hidden md:flex items-center gap-5 text-sm font-semibold">
+  <header class="sticky top-0 z-40 bg-white border-b border-slate-200/90 text-slate-900">
+    <div class="bg-slate-900 text-slate-300 text-xs py-2 px-4 border-b border-slate-800">
+      <div class="max-w-6xl mx-auto flex justify-between items-center gap-4">
+        <span class="font-medium text-slate-200 truncate">${escapeHtml(company.region)} 전지역 무료 견적 출장</span>
+        <span class="text-slate-400 hidden sm:inline whitespace-nowrap">운영시간: ${escapeHtml(company.operatingHours)}</span>
+      </div>
+    </div>
+    <nav aria-label="주 메뉴" class="max-w-6xl mx-auto px-4 sm:px-6 py-3 sm:py-3.5 flex items-center justify-between gap-3 xl:gap-4">
+      <a href="/" class="flex items-center gap-2.5 text-left shrink-0">
+        <span class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 inline-block shrink-0" aria-hidden="true"></span>
+        <span class="flex flex-col">
+          <span class="text-lg sm:text-2xl font-black tracking-tight text-slate-900 leading-none">${escapeHtml(company.name)}</span>
+          <span class="text-[10px] text-blue-600 font-bold tracking-wider uppercase mt-0.5">WINDOW &amp; EXTERIOR</span>
+        </span>
+      </a>
+      <div class="hidden lg:flex items-center gap-5 text-sm font-semibold text-slate-700">
         ${services.items
           .slice(0, 4)
           .map(
             (srv) =>
-              `<a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: srv.id }, siteData))}" class="${navLinkClass}">${escapeHtml(srv.title)}</a>`
+              `<a href="${escapeAttr(getRoutePath({ type: 'service', serviceId: srv.id }, siteData))}" class="hover:text-blue-600">${escapeHtml(srv.title)}</a>`
           )
           .join('')}
-        <a href="/gallery" class="${navLinkClass}">시공 갤러리</a>
-        <a href="tel:${escapeAttr(company.phone)}" class="text-blue-500 font-bold">${escapeHtml(company.phone)}</a>
-      </nav>
-    </div>
+        <a href="/gallery" class="hover:text-blue-600">시공 갤러리</a>
+        <a href="tel:${escapeAttr(company.phone)}" class="text-blue-600 font-bold">${escapeHtml(company.phone)}</a>
+      </div>
+    </nav>
   </header>`.trim();
 }
 
@@ -1043,6 +1049,20 @@ function renderGalleryDetailSection(
   </div>`.trim();
 }
 
+function renderResponsiveHomeTitleHtml(rawTitle: string): string {
+  return rawTitle
+    .split('\n')
+    .map((line, lineIdx) => {
+      const mobileLeadMatch =
+        lineIdx === 0 ? line.match(/^(서울[·\s]+수도권)\s+(.+)$/) : null;
+      if (mobileLeadMatch) {
+        return `<span>${escapeHtml(mobileLeadMatch[1])}</span><br class="sm:hidden" /><span class="hidden sm:inline"> </span><span>${escapeHtml(mobileLeadMatch[2])}</span>`;
+      }
+      return escapeHtml(line);
+    })
+    .join('<br />');
+}
+
 function renderHomeSection(siteData: SiteData, seoCopy: GeneratedSeoCopy): string {
   const { hero, services, process, gallery, pricing, reviews, faq, regions, company } = siteData;
   const indexedRegions = getPublicIndexedRegions(siteData);
@@ -1050,28 +1070,33 @@ function renderHomeSection(siteData: SiteData, seoCopy: GeneratedSeoCopy): strin
 
   return `
   <main class="bg-white">
-    <section class="relative bg-slate-950 text-white py-20 px-4 sm:px-6 overflow-hidden">
-      ${heroBgUrl ? `<img src="${escapeAttr(heroBgUrl)}" alt="${escapeAttr(`${company.name} 유리창청소·외벽청소 메인 배경`)}" class="absolute inset-0 w-full h-full object-cover opacity-30" />` : ''}
-      <div class="relative max-w-6xl mx-auto space-y-4">
-        <span class="inline-block text-xs font-bold text-sky-400">${escapeHtml(hero.badgeText)}</span>
-        <h1 class="text-3xl sm:text-5xl font-black leading-tight">${escapeHtml(seoCopy.h1)}</h1>
-        <p class="text-sm sm:text-base text-slate-200 leading-relaxed font-semibold">${escapeHtml(seoCopy.leadSummary)}</p>
-        ${seoCopy.bodyParagraphs
-          .map((p) => `<p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${escapeHtml(p)}</p>`)
-          .join('')}
-        <div class="flex flex-wrap gap-3 pt-2 text-sm font-bold">
-          <a href="tel:${escapeAttr(company.phone)}" class="px-5 py-3 rounded-xl bg-blue-600 text-white">${escapeHtml(hero.callButtonText)} (${escapeHtml(company.phone)})</a>
-          <a href="sms:${escapeAttr(company.phone.replace(/[^0-9]/g, ''))}" class="px-5 py-3 rounded-xl bg-emerald-600 text-white">${escapeHtml(hero.smsButtonText || '문자 상담하기')}</a>
-          <a href="${escapeAttr(company.kakaoLink)}" class="px-5 py-3 rounded-xl bg-[#FEE500] text-[#3c1e1e]">${escapeHtml(hero.kakaoButtonText)}</a>
-          <a href="#service" class="px-5 py-3 rounded-xl bg-white/10 text-white">빠른 온라인 견적</a>
+    <section id="top" class="relative bg-slate-200/70 border-b border-slate-300/75">
+      <div class="relative w-full overflow-hidden bg-slate-900 min-h-[320px] sm:min-h-[380px] md:min-h-[540px] flex items-center">
+        ${heroBgUrl ? `<img src="${escapeAttr(heroBgUrl)}" alt="${escapeAttr(`${company.name} 서울·수도권 유리창청소 전경`)}" fetchpriority="high" decoding="sync" class="absolute inset-0 w-full h-full object-cover object-center scale-[1.01]" />` : ''}
+        <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-r from-slate-950/88 via-slate-950/65 to-slate-950/30"></div>
+        <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-slate-950/30"></div>
+        <div class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-20 md:py-24">
+          <div class="max-w-3xl">
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-blue-500/25 text-sky-100 text-xs sm:text-[13px] font-semibold mb-4 sm:mb-5 border border-sky-300/30">${escapeHtml(hero.badgeText)}</div>
+            <h1 class="text-[30px] sm:text-4xl md:text-5xl font-black text-white tracking-tight leading-[1.2] mb-5 sm:mb-6 md:mb-7 whitespace-pre-line break-keep [text-wrap:normal] drop-shadow-sm max-w-2xl">${renderResponsiveHomeTitleHtml(hero.title)}</h1>
+            <div class="text-[clamp(12px,3.45vw,15px)] sm:text-[18px] md:text-[21px] tracking-[-0.025em] sm:tracking-normal text-white/95 leading-[1.65] font-medium mb-0 md:mb-7 max-w-2xl whitespace-pre-line break-keep drop-shadow-sm">${escapeHtml(hero.subtitle)}</div>
+            <div class="hidden md:flex flex-wrap items-center gap-3">
+              <a href="tel:${escapeAttr(company.phone)}" class="px-5 py-3.5 rounded-xl bg-blue-600 text-white font-bold text-base shadow-lg shadow-slate-950/35 whitespace-nowrap">${escapeHtml(hero.callButtonText)}</a>
+              <a href="sms:${escapeAttr(company.phone.replace(/[^0-9]/g, ''))}" class="px-5 py-3.5 rounded-xl bg-green-600 text-white font-bold text-base shadow-lg shadow-slate-950/35 whitespace-nowrap">${escapeHtml(hero.smsButtonText || '문자 상담하기')}</a>
+              <a href="${escapeAttr(company.kakaoLink)}" class="px-5 py-3.5 rounded-xl bg-[#FEE500] text-[#3c1e1e] font-bold text-base shadow-lg shadow-slate-950/35 whitespace-nowrap">${escapeHtml(hero.kakaoButtonText)}</a>
+              <a href="#contact" class="px-5 py-3.5 rounded-xl bg-white/15 text-white font-bold text-base border border-white/35 whitespace-nowrap">빠른 온라인 견적</a>
+            </div>
+          </div>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-6">
+      </div>
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-7">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
           ${hero.stats
             .map(
               (st) => `
-          <div class="p-3 rounded-xl bg-white/10">
-            <div class="text-lg font-black text-white">${escapeHtml(st.value)}</div>
-            <div class="text-xs text-slate-300">${escapeHtml(st.label)}</div>
+          <div class="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 text-center flex flex-col items-center justify-center">
+            <div class="text-[22px] sm:text-2xl font-black text-slate-900 tracking-tight tabular-nums">${escapeHtml(st.value)}</div>
+            <div class="text-sm sm:text-[15px] font-semibold text-slate-600 mt-1">${escapeHtml(st.label)}</div>
           </div>`
             )
             .join('')}
@@ -1201,6 +1226,16 @@ function renderHomeSection(siteData: SiteData, seoCopy: GeneratedSeoCopy): strin
           )
           .join('')}
       </nav>
+    </section>
+
+    <section class="max-w-6xl mx-auto px-4 sm:px-6 pb-6 space-y-3">
+      <div class="bg-slate-50 rounded-2xl p-5 border border-slate-200/80 space-y-2">
+        <h2 class="text-base font-extrabold text-slate-900">${escapeHtml(seoCopy.h1)}</h2>
+        <p class="text-sm text-slate-700 font-semibold leading-relaxed">${escapeHtml(seoCopy.leadSummary)}</p>
+        ${seoCopy.bodyParagraphs
+          .map((p) => `<p class="text-xs sm:text-sm text-slate-600 leading-relaxed">${escapeHtml(p)}</p>`)
+          .join('')}
+      </div>
     </section>
 
     <div class="max-w-6xl mx-auto px-4 sm:px-6 pb-10">

@@ -42,12 +42,19 @@
       content="서울·수도권 아파트·상가·빌딩 유리창청소와 건물 외벽청소 전문 클리어웍스. 간판·어닝청소 고압세척, 시트지제거까지 프리미엄 청소전문업체."
     />
 
-    <!-- Pretendard Web Font -->
+    <!-- Pretendard Dynamic Subset Web Font & Hero Image Preload (깜빡임 최소화) -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="preload" as="image" href="/images/hero_after.jpg" fetchpriority="high" />
     <link
-      rel="stylesheet"
+      rel="preload"
       as="style"
       crossorigin
-      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css"
+    />
+    <link
+      rel="stylesheet"
+      crossorigin
+      href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css"
     />
 
     <!-- Schema.org Structured Data (Google & Naver Rich Snippets) -->
