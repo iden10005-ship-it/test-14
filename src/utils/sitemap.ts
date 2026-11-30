@@ -38,7 +38,9 @@ export function normalizeBaseUrl(rawUrl?: string): string {
   const candidate = (rawUrl ?? '').trim();
   if (!candidate) return DEFAULT_BASE_URL;
   const withProtocol = /^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`;
-  return withProtocol.replace(/\/+$/, '');
+  const stripped = withProtocol.replace(/\/+$/, '');
+  // Always unify clearworks.kr (including www / http variants) to canonical non-www HTTPS
+  return stripped.replace(/^https?:\/\/(www\.)?clearworks\.kr$/i, DEFAULT_BASE_URL);
 }
 
 function escapeXml(value: string): string {
@@ -65,7 +67,7 @@ export function buildSitemapEntries(
 ): SitemapUrlEntry[] {
   const baseUrl = normalizeBaseUrl(options.baseUrl ?? siteData.siteUrl);
   const defaultLastmod = options.lastmod ?? new Date().toISOString().slice(0, 10);
-  const includeMatrix = options.includeMatrix ?? (siteData.seo?.includeMatrixInSitemap ?? true);
+  const includeMatrix = options.includeMatrix ?? (siteData.seo?.includeMatrixInSitemap ?? false);
   const prefix = options.useHashRouting ? '/#' : '';
 
   const entries: SitemapUrlEntry[] = [];

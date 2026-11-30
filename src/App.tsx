@@ -47,6 +47,7 @@ import {
   applyResolvedSeoMeta,
   getRoutePath,
   isRegionIndexed,
+  isRouteIndexable,
   resolveEffectiveRoute,
   resolveSeoForRoute,
 } from '@/src/utils/seo';
@@ -1313,7 +1314,7 @@ export default function App() {
                   seo: {
                     ...(prev.seo ?? { pages: {} }),
                     indexedRegions: nextList,
-                    includeMatrixInSitemap: true,
+                    includeMatrixInSitemap: prev.seo?.includeMatrixInSitemap ?? false,
                   },
                 };
               })
@@ -1339,7 +1340,7 @@ export default function App() {
             siteData={siteData}
             seoMeta={activeSeoMeta}
             isEditMode={activeEditMode}
-            isIndexed={isRegionIndexed(effectiveRoute.regionName, siteData)}
+            isIndexed={isRouteIndexable(effectiveRoute, siteData)}
             onToggleIndexed={(targetRegion) =>
               updateSiteData((prev) => {
                 const current = Array.isArray(prev.seo?.indexedRegions)
@@ -1354,7 +1355,7 @@ export default function App() {
                   seo: {
                     ...(prev.seo ?? { pages: {} }),
                     indexedRegions: nextList,
-                    includeMatrixInSitemap: true,
+                    includeMatrixInSitemap: prev.seo?.includeMatrixInSitemap ?? false,
                   },
                 };
               })

@@ -241,8 +241,12 @@ export const RegionDetailPage: React.FC<RegionDetailPageProps> = ({
                 title="해당 지역 및 지역별 서비스 항목 페이지의 검색엔진 색인 허용·사이트맵 포함 상태를 함께 전환합니다"
               >
                 {isIndexed
-                  ? '검색엔진 색인 허용 (index) - 서비스항목 포함'
-                  : '검색엔진 대기 (noindex) - 서비스항목 포함'}
+                  ? seoContextSiteData.seo?.includeMatrixInSitemap
+                    ? '검색엔진 색인 허용 (index) - 서비스항목 포함'
+                    : '검색엔진 색인 허용 (index) - 핵심 지역 집중'
+                  : seoContextSiteData.seo?.includeMatrixInSitemap
+                    ? '검색엔진 대기 (noindex) - 서비스항목 포함'
+                    : '검색엔진 대기 (noindex)'}
               </button>
             )}
             <div className="text-xs text-slate-500 hidden sm:flex items-center gap-1.5 font-medium">

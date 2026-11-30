@@ -187,6 +187,7 @@ async function syncIndexHtmlSeo(data: SiteData): Promise<void> {
       '@context': 'https://schema.org',
       '@type': 'HomeAndConstructionBusiness',
       name: company.name,
+      url: baseUrl || 'https://clearworks.kr',
       description: seoDesc,
       telephone: company.phone,
       priceRange: '₩₩',
@@ -262,7 +263,7 @@ async function writeSitemapFiles(
   const baseUrl = normalizeBaseUrl(
     overrideBaseUrl || data.siteUrl || process.env.APP_URL || 'https://clearworks.kr'
   );
-  const resolvedIncludeMatrix = includeMatrix ?? (data.seo?.includeMatrixInSitemap ?? true);
+  const resolvedIncludeMatrix = includeMatrix ?? (data.seo?.includeMatrixInSitemap ?? false);
   const entries = buildSitemapEntries(data, { baseUrl, includeMatrix: resolvedIncludeMatrix });
   const xml = generateSitemapXml(data, { baseUrl, includeMatrix: resolvedIncludeMatrix });
   const robots = generateRobotsTxt(baseUrl);
@@ -289,7 +290,7 @@ async function startServer() {
       const baseUrl = normalizeBaseUrl(data.siteUrl || process.env.APP_URL || requestOrigin);
       const xml = generateSitemapXml(data, {
         baseUrl,
-        includeMatrix: data.seo?.includeMatrixInSitemap ?? true,
+        includeMatrix: data.seo?.includeMatrixInSitemap ?? false,
       });
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=300');
@@ -422,7 +423,7 @@ async function startServer() {
       const count = await writeSitemapFiles(
         updated,
         normalized,
-        includeMatrix ?? (updated.seo?.includeMatrixInSitemap ?? true)
+        includeMatrix ?? (updated.seo?.includeMatrixInSitemap ?? false)
       );
       res.json({ ok: true, count, baseUrl: normalized });
     } catch (err) {

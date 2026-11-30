@@ -30,7 +30,10 @@ async function main() {
   );
 
   const useHashRouting = process.env.GITHUB_PAGES === 'true';
-  const includeMatrix = process.env.SITEMAP_INCLUDE_MATRIX !== 'false';
+  const includeMatrix =
+    process.env.SITEMAP_INCLUDE_MATRIX !== undefined
+      ? process.env.SITEMAP_INCLUDE_MATRIX !== 'false'
+      : (siteData.seo?.includeMatrixInSitemap ?? false);
   const entries = buildSitemapEntries(siteData, {
     baseUrl: resolvedBaseUrl,
     includeMatrix,

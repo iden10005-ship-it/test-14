@@ -7,6 +7,7 @@ import type {
   SiteData,
 } from '../types/clearworks.ts';
 import { generateNaverSeoFromPost, parseSeoKeywords } from './naverSeoGenerator.ts';
+import { normalizeBaseUrl } from './sitemap.ts';
 import {
   buildCanonicalRoutePath,
   resolveGalleryPostIdFromSlug,
@@ -72,8 +73,12 @@ export function isRouteIndexable(route: PageRoute, siteData: SiteData = INITIAL_
     case 'gallery_detail':
       return true;
     case 'region':
-    case 'matrix':
       return isRegionIndexed(route.regionName, siteData);
+    case 'matrix':
+      return (
+        (siteData.seo?.includeMatrixInSitemap ?? false) &&
+        isRegionIndexed(route.regionName, siteData)
+      );
   }
 }
 
@@ -1536,9 +1541,10 @@ export function applyResolvedSeoMeta(
     return resolved;
   }
 
-  const origin =
-    siteData.siteUrl?.trim().replace(/\/+$/, '') ||
-    (typeof window !== 'undefined' ? window.location.origin : '');
+  const rawOrigin =
+    siteData.siteUrl?.trim() ||
+    (typeof window !== 'undefined' ? window.location.origin : 'https://clearworks.kr');
+  const origin = normalizeBaseUrl(rawOrigin);
   const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
 
   document.title = resolved.title;

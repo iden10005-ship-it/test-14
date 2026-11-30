@@ -332,9 +332,7 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
     wasOpenRef.current = isOpen;
   }, [isOpen, siteData, currentRoute]);
 
-  const effectiveSiteUrl =
-    draftSiteUrl.trim() ||
-    (typeof window !== 'undefined' ? window.location.origin : 'https://clearworks.kr');
+  const effectiveSiteUrl = normalizeBaseUrl(draftSiteUrl.trim() || 'https://clearworks.kr');
 
   const draftPreviewData = useMemo<SiteData>(
     () => ({

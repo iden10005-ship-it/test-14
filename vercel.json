@@ -13,6 +13,17 @@
   ],
   "redirects": [
     {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.clearworks.kr"
+        }
+      ],
+      "destination": "https://clearworks.kr/:path*",
+      "statusCode": 308
+    },
+    {
       "source": "/service/srv-1",
       "destination": "/service/apt-window-cleaning",
       "statusCode": 301

@@ -196,7 +196,9 @@ export const MatrixPage: React.FC<MatrixPageProps> = ({
               >
                 {isIndexed
                   ? '검색엔진 색인 허용 (index) - 서비스항목 포함'
-                  : '검색엔진 대기 (noindex) - 서비스항목 포함'}
+                  : seoContextSiteData.seo?.includeMatrixInSitemap
+                    ? '검색엔진 대기 (noindex) - 서비스항목 포함'
+                    : '검색엔진 대기 (noindex · 1단계 매트릭스 보류)'}
               </button>
             )}
             <div className="text-xs text-slate-500 hidden sm:flex items-center gap-1.5 font-medium">
