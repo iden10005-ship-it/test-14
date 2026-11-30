@@ -109,12 +109,25 @@ function cleanSeoSettings(seo: SeoSettings): SeoSettings | undefined {
     }
   }
   const defaultOgImage = seo.defaultOgImage?.trim() || '';
-  if (!defaultOgImage && Object.keys(cleanedPages).length === 0) {
+  const hasIndexedRegions = Array.isArray(seo.indexedRegions);
+  const indexedRegions = hasIndexedRegions
+    ? seo.indexedRegions!.map((r) => r.trim()).filter(Boolean)
+    : undefined;
+  const hasIncludeMatrix = typeof seo.includeMatrixInSitemap === 'boolean';
+
+  if (
+    !defaultOgImage &&
+    Object.keys(cleanedPages).length === 0 &&
+    !hasIndexedRegions &&
+    !hasIncludeMatrix
+  ) {
     return undefined;
   }
   return {
     ...(defaultOgImage ? { defaultOgImage } : {}),
     pages: cleanedPages,
+    ...(hasIndexedRegions ? { indexedRegions } : {}),
+    ...(hasIncludeMatrix ? { includeMatrixInSitemap: seo.includeMatrixInSitemap } : {}),
   };
 }
 
@@ -242,7 +255,9 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
 
   const [importError, setImportError] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
-  const [includeMatrix, setIncludeMatrix] = useState(true);
+  const [includeMatrix, setIncludeMatrix] = useState(
+    siteData.seo?.includeMatrixInSitemap ?? false
+  );
   const [sitemapMessage, setSitemapMessage] = useState('');
   const [generatingSitemap, setGeneratingSitemap] = useState(false);
 
@@ -299,7 +314,14 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
       setDraftSeo({
         defaultOgImage: siteData.seo?.defaultOgImage ?? '',
         pages: { ...(siteData.seo?.pages ?? {}) },
+        ...(Array.isArray(siteData.seo?.indexedRegions)
+          ? { indexedRegions: [...siteData.seo.indexedRegions] }
+          : {}),
+        ...(typeof siteData.seo?.includeMatrixInSitemap === 'boolean'
+          ? { includeMatrixInSitemap: siteData.seo.includeMatrixInSitemap }
+          : {}),
       });
+      setIncludeMatrix(siteData.seo?.includeMatrixInSitemap ?? false);
       setIsDirty(false);
       setSaveMessage('');
       setSaveError('');
