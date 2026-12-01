@@ -5,9 +5,24 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "cleanUrls": true,
+  "headers": [
+    {
+      "source": "/rss.xml",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/rss+xml; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        }
+      ]
+    }
+  ],
   "rewrites": [
     {
-      "source": "/((?!assets/|images/|uploads/|sitemap\\.xml|robots\\.txt|favicon|apple-touch-icon\\.png|naver.*\\.html|google.*\\.html).*)",
+      "source": "/((?!assets/|images/|uploads/|sitemap\\.xml|rss\\.xml|robots\\.txt|favicon|apple-touch-icon\\.png|naver.*\\.html|google.*\\.html).*)",
       "destination": "/index.html"
     }
   ],

@@ -11,6 +11,7 @@ import {
 import {
   buildSitemapEntries,
   generateRobotsTxt,
+  generateRssXml,
   generateSitemapXml,
   normalizeBaseUrl,
 } from './src/utils/sitemap.ts';
@@ -29,6 +30,7 @@ const SITE_CONTENT_PATH = path.resolve(ROOT_DIR, 'src/data/siteContent.json');
 const INDEX_HTML_PATH = path.resolve(ROOT_DIR, 'index.html');
 const PUBLIC_DIR = path.resolve(ROOT_DIR, 'public');
 const SITEMAP_PATH = path.resolve(PUBLIC_DIR, 'sitemap.xml');
+const RSS_PATH = path.resolve(PUBLIC_DIR, 'rss.xml');
 const ROBOTS_PATH = path.resolve(PUBLIC_DIR, 'robots.txt');
 const UPLOAD_DIR = path.resolve(ROOT_DIR, 'public/uploads');
 const DIST_DIR = path.resolve(ROOT_DIR, 'dist');
@@ -266,9 +268,11 @@ async function writeSitemapFiles(
   const resolvedIncludeMatrix = includeMatrix ?? (data.seo?.includeMatrixInSitemap ?? false);
   const entries = buildSitemapEntries(data, { baseUrl, includeMatrix: resolvedIncludeMatrix });
   const xml = generateSitemapXml(data, { baseUrl, includeMatrix: resolvedIncludeMatrix });
+  const rssXml = generateRssXml(data, { baseUrl });
   const robots = generateRobotsTxt(baseUrl);
   await fs.mkdir(PUBLIC_DIR, { recursive: true });
   await writeIfChanged(SITEMAP_PATH, xml);
+  await writeIfChanged(RSS_PATH, rssXml);
   await writeIfChanged(ROBOTS_PATH, robots);
   return entries.length;
 }
@@ -297,6 +301,22 @@ async function startServer() {
       res.send(xml);
     } catch {
       res.status(500).send('Failed to generate sitemap');
+    }
+  });
+
+  app.get('/rss.xml', async (req, res) => {
+    try {
+      const data = await readSiteContent();
+      const requestOrigin = req.get('host')
+        ? `${req.protocol}://${req.get('host')}`
+        : undefined;
+      const baseUrl = normalizeBaseUrl(data.siteUrl || process.env.APP_URL || requestOrigin);
+      const rssXml = generateRssXml(data, { baseUrl });
+      res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.send(rssXml);
+    } catch {
+      res.status(500).send('Failed to generate RSS feed');
     }
   });
 
