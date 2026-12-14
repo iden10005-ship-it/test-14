@@ -133,6 +133,117 @@ const REGION_SLUG_TO_NAME: Record<string, string> = Object.fromEntries(
 );
 
 /**
+ * Common Korean & English shorthand aliases (hub names, gu-only names, -si/-gu suffix variants)
+ * mapped to their canonical `siteData.regions.list` keys.
+ */
+const REGION_ALIAS_TO_NAME: Record<string, string> = {
+  // Suwon (수원) aliases
+  수원: '수원시',
+  'suwon-si': '수원시',
+  영통구: '수원 영통구',
+  영통: '수원 영통구',
+  'suwon-yeongtong-gu': '수원 영통구',
+  yeongtong: '수원 영통구',
+  'yeongtong-gu': '수원 영통구',
+  광교: '수원 광교',
+  광교신도시: '수원 광교',
+  gwanggyo: '수원 광교',
+  권선구: '수원 권선구',
+  권선: '수원 권선구',
+  'suwon-gwonseon-gu': '수원 권선구',
+  gwonseon: '수원 권선구',
+  'gwonseon-gu': '수원 권선구',
+  장안구: '수원 장안구',
+  장안: '수원 장안구',
+  'suwon-jangan-gu': '수원 장안구',
+  jangan: '수원 장안구',
+  'jangan-gu': '수원 장안구',
+  팔달구: '수원 팔달구',
+  팔달: '수원 팔달구',
+  'suwon-paldal-gu': '수원 팔달구',
+  paldal: '수원 팔달구',
+  'paldal-gu': '수원 팔달구',
+  // Seongnam / Bundang / Pangyo / Wirye
+  성남: '성남시',
+  분당구: '성남 분당구',
+  분당: '성남 분당구',
+  bundang: '성남 분당구',
+  판교: '성남 판교',
+  pangyo: '성남 판교',
+  위례: '성남 위례',
+  wirye: '성남 위례',
+  수정구: '성남 수정구',
+  중원구: '성남 중원구',
+  // Yongin
+  용인: '용인시',
+  수지구: '용인 수지구',
+  수지: '용인 수지구',
+  suji: '용인 수지구',
+  기흥구: '용인 기흥구',
+  기흥: '용인 기흥구',
+  giheung: '용인 기흥구',
+  처인구: '용인 처인구',
+  처인: '용인 처인구',
+  // Goyang / Ilsan
+  고양: '고양시',
+  일산동구: '고양 일산동구',
+  일산서구: '고양 일산서구',
+  일산: '고양 일산동구',
+  ilsan: '고양 일산동구',
+  덕양구: '고양 덕양구',
+  // Anyang / Pyeongchon / Beomgye / Indukwon
+  안양: '안양시',
+  동안구: '안양 동안구',
+  만안구: '안양 만안구',
+  범계: '안양 범계',
+  beomgye: '안양 범계',
+  평촌: '안양 평촌',
+  pyeongchon: '안양 평촌',
+  인덕원: '안양 인덕원',
+  indukwon: '안양 인덕원',
+  // Bucheon / Ansan / Hwaseong / Siheung / Gunpo / Hanam / Incheon
+  부천: '부천시',
+  원미구: '부천 원미구',
+  소사구: '부천 소사구',
+  오정구: '부천 오정구',
+  안산: '안산시',
+  단원구: '안산 단원구',
+  상록구: '안산 상록구',
+  화성: '화성시',
+  동탄: '화성 동탄',
+  dongtan: '화성 동탄',
+  시흥: '시흥시',
+  배곧: '시흥 배곧',
+  baegot: '시흥 배곧',
+  군포: '군포시',
+  산본: '군포 산본',
+  sanbon: '군포 산본',
+  하남: '하남시',
+  미사: '하남 미사',
+  misa: '하남 미사',
+  연수구: '인천 연수구',
+  송도: '인천 송도',
+  songdo: '인천 송도',
+  청라: '인천 청라',
+  cheongna: '인천 청라',
+  부평구: '인천 부평구',
+  부평: '인천 부평구',
+  bupyeong: '인천 부평구',
+};
+
+const COMPACT_REGION_LOOKUP: Record<string, string> = (() => {
+  const map: Record<string, string> = {};
+  for (const [name, slug] of Object.entries(REGION_NAME_TO_SLUG)) {
+    map[name.replace(/\s+/g, '')] = name;
+    map[slug.replace(/-/g, '')] = name;
+  }
+  for (const [alias, target] of Object.entries(REGION_ALIAS_TO_NAME)) {
+    map[alias.toLowerCase().replace(/[\s-]+/g, '')] = target;
+  }
+  return map;
+})();
+
+/**
  * Canonical English slugs for all existing gallery worklog posts.
  */
 export const GALLERY_POST_ID_TO_SLUG: Record<string, string> = {
@@ -331,13 +442,13 @@ export function getRegionSlug(regionName: string): string {
   if (REGION_NAME_TO_SLUG[clean]) return REGION_NAME_TO_SLUG[clean];
   if (REGION_SLUG_TO_NAME[clean.toLowerCase()]) return clean.toLowerCase();
 
-  // Strip metro prefixes (`서울 `, `경기 `) if present and retry
-  const withoutMetro = clean.replace(/^(서울특별시|서울시|서울|경기도|경기)\s+/, '').trim();
-  if (REGION_NAME_TO_SLUG[withoutMetro]) return REGION_NAME_TO_SLUG[withoutMetro];
+  // Try resolving common Korean/English aliases, metro prefixes, or no-space variants first
+  const resolved = resolveRegionNameFromSlug(clean);
+  if (REGION_NAME_TO_SLUG[resolved]) return REGION_NAME_TO_SLUG[resolved];
 
   // Fallback for any newly added custom Korean region
   const tokens = clean
-    .replace(/^(서울특별시|서울시|경기도)\s+/, '')
+    .replace(/^(서울특별시|서울시|서울|경기도|경기|인천광역시|인천시)\s+/, '')
     .split(/\s+/)
     .filter(Boolean)
     .map((tok) => {
@@ -352,8 +463,10 @@ export function getRegionSlug(regionName: string): string {
 }
 
 /**
- * Resolves either a new English slug (`anyang-dongan`) or legacy Korean name (`안양 동안구`)
- * back to the canonical Korean region name stored in `siteData.regions.list`.
+ * Resolves either a new English slug (`anyang-dongan`), legacy Korean name (`안양 동안구`),
+ * no-space Korean name (`수원영통구`), metro-prefixed name (`경기 수원시`), or shorthand alias
+ * (`수원`, `영통구`, `광교`, `suwon-si`) back to the canonical Korean region name stored in
+ * `siteData.regions.list`.
  */
 export function resolveRegionNameFromSlug(
   slugOrName: string,
@@ -362,15 +475,62 @@ export function resolveRegionNameFromSlug(
   const clean = slugOrName.trim().replace(/\s+/g, ' ');
   if (!clean) return '강남구';
 
-  // Exact match in siteData region list
+  // 1. Exact match in siteData region list or canonical map
   if (regionList?.includes(clean)) return clean;
+  if (REGION_NAME_TO_SLUG[clean]) return clean;
 
   const lower = clean.toLowerCase();
   if (REGION_SLUG_TO_NAME[lower]) return REGION_SLUG_TO_NAME[lower];
+  if (REGION_ALIAS_TO_NAME[clean]) return REGION_ALIAS_TO_NAME[clean];
+  if (REGION_ALIAS_TO_NAME[lower]) return REGION_ALIAS_TO_NAME[lower];
 
-  // Dynamic match against custom added regions
+  // 2. Strip metro prefixes (`서울 `, `경기 `, `경기도 `, `서울특별시 `, `인천광역시 `) and retry
+  const withoutMetro = clean
+    .replace(/^(서울특별시|서울시|서울|경기도|경기)\s*/, '')
+    .replace(/^(인천광역시|인천시)\s*/, '인천 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (withoutMetro && withoutMetro !== clean) {
+    if (regionList?.includes(withoutMetro)) return withoutMetro;
+    if (REGION_NAME_TO_SLUG[withoutMetro]) return withoutMetro;
+    if (REGION_ALIAS_TO_NAME[withoutMetro]) return REGION_ALIAS_TO_NAME[withoutMetro];
+    const withoutMetroCompact = withoutMetro.toLowerCase().replace(/[\s-]+/g, '');
+    if (COMPACT_REGION_LOOKUP[withoutMetroCompact]) {
+      return COMPACT_REGION_LOOKUP[withoutMetroCompact];
+    }
+  }
+
+  // 3. Space/hyphen-insensitive lookup (e.g. `수원영통구` -> `수원 영통구`, `suwonyeongtong` -> `수원 영통구`)
+  const compact = lower.replace(/[\s_-]+/g, '');
+  if (COMPACT_REGION_LOOKUP[compact]) return COMPACT_REGION_LOOKUP[compact];
+
+  // 4. English suffix stripping (`suwon-si` -> `suwon`, `suwon-yeongtong-gu` -> `suwon-yeongtong`, `gangnam-gu` -> `gangnam`)
+  const normalizedSlug = lower
+    .replace(/[\s_]+/g, '-')
+    .replace(/^(seoul|gyeonggi|gyeonggi-do)-/, '')
+    .replace(/-(si|gu|gun)$/, '');
+  if (REGION_SLUG_TO_NAME[normalizedSlug]) return REGION_SLUG_TO_NAME[normalizedSlug];
+  if (REGION_ALIAS_TO_NAME[normalizedSlug]) return REGION_ALIAS_TO_NAME[normalizedSlug];
+  const compactNormalizedSlug = normalizedSlug.replace(/-/g, '');
+  if (COMPACT_REGION_LOOKUP[compactNormalizedSlug]) {
+    return COMPACT_REGION_LOOKUP[compactNormalizedSlug];
+  }
+
+  // 5. Korean suffix completion (e.g. `수원` -> `수원시`, `강남` -> `강남구`, `양평` -> `양평군`)
+  for (const suffix of ['시', '구', '군'] as const) {
+    const candidate = `${withoutMetro || clean}${suffix}`;
+    if (regionList?.includes(candidate)) return candidate;
+    if (REGION_NAME_TO_SLUG[candidate]) return candidate;
+  }
+
+  // 6. Dynamic match against custom added regions in siteData
   if (regionList) {
-    const matched = regionList.find((r) => getRegionSlug(r) === lower);
+    const matched = regionList.find((r) => {
+      if (r.replace(/\s+/g, '') === clean.replace(/\s+/g, '')) return true;
+      const rSlug = REGION_NAME_TO_SLUG[r];
+      return rSlug === lower || rSlug === normalizedSlug;
+    });
     if (matched) return matched;
   }
 
@@ -608,9 +768,24 @@ export function buildLegacyRedirectRules(siteData: SiteData): VercelRedirectRule
   }
 
   // 3. Legacy Korean region URLs: /region/%EA%B0%95%EB%82%A8%EA%B5%AC -> /region/gangnam
+  //    Also include no-space variants for multi-word regions (e.g. /region/수원영통구 -> /region/suwon-yeongtong)
   for (const regionName of siteData.regions.list) {
     const newPath = buildCanonicalRoutePath({ type: 'region', regionName }, siteData);
     addRule(`/region/${encodeURIComponent(regionName)}`, newPath);
+    const noSpace = regionName.replace(/\s+/g, '');
+    if (noSpace !== regionName) {
+      addRule(`/region/${encodeURIComponent(noSpace)}`, newPath);
+    }
+  }
+
+  // 3b. Common shorthand / alias region URLs (e.g. /region/수원, /region/광교, /region/영통구, /region/suwon-si)
+  for (const [alias, canonicalRegion] of Object.entries(REGION_ALIAS_TO_NAME)) {
+    if (!siteData.regions.list.includes(canonicalRegion)) continue;
+    const newPath = buildCanonicalRoutePath(
+      { type: 'region', regionName: canonicalRegion },
+      siteData
+    );
+    addRule(`/region/${encodeURIComponent(alias)}`, newPath);
   }
 
   // 4. Legacy matrix URLs: /region/%EC%95%88%EC%96%91%20%EB%8F%99%EC%95%88%EA%B5%AC/service/srv-1 -> /region/anyang-dongan/apt-window-cleaning

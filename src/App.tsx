@@ -149,11 +149,22 @@ function isAdminHash(): boolean {
   return hash === 'admin';
 }
 
+function isRouteHash(rawHash: string): boolean {
+  if (!rawHash || rawHash === '#') return false;
+  const trimmed = rawHash.replace(/^#/, '');
+  if (!trimmed || trimmed.toLowerCase() === 'admin' || trimmed.toLowerCase() === '/admin') {
+    return false;
+  }
+  if (trimmed.startsWith('/')) return true;
+  return /^(service|region|gallery)(\/|$)/i.test(trimmed);
+}
+
 function parseCurrentRoute(siteData?: SiteData): PageRoute {
   if (typeof window === 'undefined') return { type: 'home' };
-  const hash = window.location.hash.replace(/^#\/?/, '');
-  if (hash && hash.toLowerCase() !== 'admin') {
-    return parseRoutePathWithRedirect(`/${hash}`, siteData ?? INITIAL_SITE_DATA).route;
+  const rawHash = window.location.hash;
+  if (isRouteHash(rawHash)) {
+    const hashPath = rawHash.replace(/^#\/?/, '');
+    return parseRoutePathWithRedirect(`/${hashPath}`, siteData ?? INITIAL_SITE_DATA).route;
   }
   return parseRoutePathWithRedirect(window.location.pathname, siteData ?? INITIAL_SITE_DATA).route;
 }
@@ -992,14 +1003,14 @@ export default function App() {
   };
 
   const activeService =
-    route.type === 'service' || route.type === 'matrix'
-      ? siteData.services.items.find((s) => s.id === route.serviceId) ??
+    effectiveRoute.type === 'service' || effectiveRoute.type === 'matrix'
+      ? siteData.services.items.find((s) => s.id === effectiveRoute.serviceId) ??
         siteData.services.items[0]
       : siteData.services.items[0];
 
   const activePost =
-    route.type === 'gallery_detail'
-      ? siteData.gallery.posts.find((p) => p.id === route.postId) ??
+    effectiveRoute.type === 'gallery_detail'
+      ? siteData.gallery.posts.find((p) => p.id === effectiveRoute.postId) ??
         siteData.gallery.posts[0]
       : siteData.gallery.posts[0];
 
@@ -1016,6 +1027,25 @@ export default function App() {
           indexedRegions={siteData.seo?.indexedRegions}
           services={siteData.services.items}
           onNavigate={navigateTo}
+          onToggleRegionIndexed={(targetRegion) =>
+            updateSiteData((prev) => {
+              const current = Array.isArray(prev.seo?.indexedRegions)
+                ? prev.seo!.indexedRegions
+                : Object.keys(prev.regions.details);
+              const exists = current.includes(targetRegion);
+              const nextList = exists
+                ? current.filter((r) => r !== targetRegion)
+                : [...current, targetRegion];
+              return {
+                ...prev,
+                seo: {
+                  ...(prev.seo ?? { pages: {} }),
+                  indexedRegions: nextList,
+                  includeMatrixInSitemap: true,
+                },
+              };
+            })
+          }
           onSaveNow={() => {
             const stamped: SiteData = {
               ...latestSiteDataRef.current,
@@ -1048,7 +1078,7 @@ export default function App() {
       />
 
       <main className="flex-1">
-        {route.type === 'home' && (
+        {effectiveRoute.type === 'home' && (
           <>
             <Hero
               hero={siteData.hero}
@@ -1290,6 +1320,7 @@ export default function App() {
 
         {effectiveRoute.type === 'region' && (
           <RegionDetailPage
+            key={effectiveRoute.regionName}
             regionName={effectiveRoute.regionName}
             regionDetail={siteData.regions.details[effectiveRoute.regionName]}
             allRegions={siteData.regions.list}
@@ -1314,7 +1345,7 @@ export default function App() {
                   seo: {
                     ...(prev.seo ?? { pages: {} }),
                     indexedRegions: nextList,
-                    includeMatrixInSitemap: prev.seo?.includeMatrixInSitemap ?? false,
+                    includeMatrixInSitemap: true,
                   },
                 };
               })
@@ -1332,6 +1363,7 @@ export default function App() {
 
         {effectiveRoute.type === 'matrix' && (
           <MatrixPage
+            key={`${effectiveRoute.regionName}:${activeService.id}`}
             regionName={effectiveRoute.regionName}
             regionDetail={siteData.regions.details[effectiveRoute.regionName]}
             service={activeService}
@@ -1355,7 +1387,7 @@ export default function App() {
                   seo: {
                     ...(prev.seo ?? { pages: {} }),
                     indexedRegions: nextList,
-                    includeMatrixInSitemap: prev.seo?.includeMatrixInSitemap ?? false,
+                    includeMatrixInSitemap: true,
                   },
                 };
               })

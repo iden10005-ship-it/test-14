@@ -265,7 +265,7 @@ async function writeSitemapFiles(
   const baseUrl = normalizeBaseUrl(
     overrideBaseUrl || data.siteUrl || process.env.APP_URL || 'https://clearworks.kr'
   );
-  const resolvedIncludeMatrix = includeMatrix ?? (data.seo?.includeMatrixInSitemap ?? false);
+  const resolvedIncludeMatrix = includeMatrix ?? true;
   const entries = buildSitemapEntries(data, { baseUrl, includeMatrix: resolvedIncludeMatrix });
   const xml = generateSitemapXml(data, { baseUrl, includeMatrix: resolvedIncludeMatrix });
   const rssXml = generateRssXml(data, { baseUrl });
@@ -294,7 +294,7 @@ async function startServer() {
       const baseUrl = normalizeBaseUrl(data.siteUrl || process.env.APP_URL || requestOrigin);
       const xml = generateSitemapXml(data, {
         baseUrl,
-        includeMatrix: data.seo?.includeMatrixInSitemap ?? false,
+        includeMatrix: true,
       });
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
       res.setHeader('Cache-Control', 'public, max-age=300');
@@ -443,7 +443,7 @@ async function startServer() {
       const count = await writeSitemapFiles(
         updated,
         normalized,
-        includeMatrix ?? (updated.seo?.includeMatrixInSitemap ?? false)
+        includeMatrix ?? true
       );
       res.json({ ok: true, count, baseUrl: normalized });
     } catch (err) {

@@ -36,7 +36,7 @@ import {
   normalizeGalleryCategory,
 } from '@/src/utils/galleryCategories';
 import { buildSeoImageFilename } from '@/src/utils/imageOptimizer';
-import { getDefaultSeoForRoute, getSeoPageKey } from '@/src/utils/seo';
+import { getDefaultSeoForRoute, getRoutePath, getSeoPageKey } from '@/src/utils/seo';
 import {
   analyzePageSeoKeywords,
   type SeoKeywordSuggestion,
@@ -255,9 +255,7 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
 
   const [importError, setImportError] = useState('');
   const [confirmReset, setConfirmReset] = useState(false);
-  const [includeMatrix, setIncludeMatrix] = useState(
-    siteData.seo?.includeMatrixInSitemap ?? false
-  );
+  const [includeMatrix, setIncludeMatrix] = useState(true);
   const [sitemapMessage, setSitemapMessage] = useState('');
   const [generatingSitemap, setGeneratingSitemap] = useState(false);
 
@@ -321,7 +319,7 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
           ? { includeMatrixInSitemap: siteData.seo.includeMatrixInSitemap }
           : {}),
       });
-      setIncludeMatrix(siteData.seo?.includeMatrixInSitemap ?? false);
+      setIncludeMatrix(true);
       setIsDirty(false);
       setSaveMessage('');
       setSaveError('');
@@ -2323,9 +2321,10 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
                   >
                     {siteData.services.items.map((srv) => {
                       const customized = hasCustomMeta(draftSeo.pages[`service:${srv.id}`]);
+                      const path = getRoutePath({ type: 'service', serviceId: srv.id }, siteData);
                       return (
                         <option key={srv.id} value={srv.id}>
-                          {srv.title} (/service/{srv.id}){customized ? ' ★ 개별설정됨' : ''}
+                          {srv.title} ({path}){customized ? ' ★ 개별설정됨' : ''}
                         </option>
                       );
                     })}
@@ -2340,9 +2339,10 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
                   >
                     {siteData.regions.list.map((reg) => {
                       const customized = hasCustomMeta(draftSeo.pages[`region:${reg}`]);
+                      const path = getRoutePath({ type: 'region', regionName: reg }, siteData);
                       return (
                         <option key={reg} value={reg}>
-                          {reg} (/region/{reg}){customized ? ' ★ 개별설정됨' : ''}
+                          {reg} ({path}){customized ? ' ★ 개별설정됨' : ''}
                         </option>
                       );
                     })}
@@ -3173,7 +3173,7 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
                   >
                     {siteData.services.items.map((srv) => (
                       <option key={srv.id} value={srv.id}>
-                        {srv.title} (/service/{srv.id})
+                        {srv.title} ({getRoutePath({ type: 'service', serviceId: srv.id }, siteData)})
                       </option>
                     ))}
                   </select>
@@ -3187,7 +3187,7 @@ export const SiteSettingsModal: React.FC<SiteSettingsModalProps> = ({
                   >
                     {siteData.regions.list.map((reg) => (
                       <option key={reg} value={reg}>
-                        {reg} (/region/{reg})
+                        {reg} ({getRoutePath({ type: 'region', regionName: reg }, siteData)})
                       </option>
                     ))}
                   </select>

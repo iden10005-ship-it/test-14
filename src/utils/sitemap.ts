@@ -67,7 +67,7 @@ export function buildSitemapEntries(
 ): SitemapUrlEntry[] {
   const baseUrl = normalizeBaseUrl(options.baseUrl ?? siteData.siteUrl);
   const defaultLastmod = options.lastmod ?? new Date().toISOString().slice(0, 10);
-  const includeMatrix = options.includeMatrix ?? (siteData.seo?.includeMatrixInSitemap ?? false);
+  const includeMatrix = options.includeMatrix ?? true;
   const prefix = options.useHashRouting ? '/#' : '';
 
   const entries: SitemapUrlEntry[] = [];

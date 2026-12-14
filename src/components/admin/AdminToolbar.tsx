@@ -25,6 +25,7 @@ interface AdminToolbarProps {
   indexedRegions?: string[];
   services: ServiceItem[];
   onNavigate: (route: PageRoute) => void;
+  onToggleRegionIndexed?: (regionName: string) => void;
   onSaveNow: () => void;
   onToggleEditMode: () => void;
   onOpenSettings: () => void;
@@ -42,6 +43,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
   indexedRegions,
   services,
   onNavigate,
+  onToggleRegionIndexed,
   onSaveNow,
   onToggleEditMode,
   onOpenSettings,
@@ -49,7 +51,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
   onExitAdmin,
 }) => {
   return (
-    <div className="bg-slate-950 text-white border-b border-slate-800 z-[60]">
+    <div className="relative bg-slate-950 text-white border-b border-slate-800 z-[60]">
       {/* Row 1: Primary Admin Actions */}
       <div className="px-3 sm:px-6 py-2.5 border-b border-slate-800/80">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2.5">
@@ -186,6 +188,7 @@ export const AdminToolbar: React.FC<AdminToolbarProps> = ({
         indexedRegions={indexedRegions}
         services={services}
         onNavigate={onNavigate}
+        onToggleIndexed={onToggleRegionIndexed}
       />
     </div>
   );

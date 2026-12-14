@@ -241,12 +241,8 @@ export const RegionDetailPage: React.FC<RegionDetailPageProps> = ({
                 title="해당 지역 및 지역별 서비스 항목 페이지의 검색엔진 색인 허용·사이트맵 포함 상태를 함께 전환합니다"
               >
                 {isIndexed
-                  ? seoContextSiteData.seo?.includeMatrixInSitemap
-                    ? '검색엔진 색인 허용 (index) - 서비스항목 포함'
-                    : '검색엔진 색인 허용 (index) - 핵심 지역 집중'
-                  : seoContextSiteData.seo?.includeMatrixInSitemap
-                    ? '검색엔진 대기 (noindex) - 서비스항목 포함'
-                    : '검색엔진 대기 (noindex)'}
+                  ? '검색엔진 색인 허용 (index · 세부서비스 포함)'
+                  : '검색엔진 대기 (noindex · 세부서비스 포함)'}
               </button>
             )}
             <div className="text-xs text-slate-500 hidden sm:flex items-center gap-1.5 font-medium">
@@ -324,6 +320,15 @@ export const RegionDetailPage: React.FC<RegionDetailPageProps> = ({
               </a>
               <a
                 href="#region-quote"
+                onClick={(e) => {
+                  e.preventDefault();
+                  const el = document.getElementById('region-quote');
+                  if (!el) return;
+                  const headerEl = document.querySelector('header');
+                  const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 88;
+                  const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerHeight - 12);
+                  window.scrollTo({ top, behavior: 'smooth' });
+                }}
                 className="justify-center px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition-colors text-center"
               >
                 {regionName} 빠른 출장 견적

@@ -35,7 +35,7 @@ async function main() {
   const includeMatrix =
     process.env.SITEMAP_INCLUDE_MATRIX !== undefined
       ? process.env.SITEMAP_INCLUDE_MATRIX !== 'false'
-      : (siteData.seo?.includeMatrixInSitemap ?? false);
+      : true;
   const entries = buildSitemapEntries(siteData, {
     baseUrl: resolvedBaseUrl,
     includeMatrix,

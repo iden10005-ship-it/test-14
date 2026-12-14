@@ -73,12 +73,8 @@ export function isRouteIndexable(route: PageRoute, siteData: SiteData = INITIAL_
     case 'gallery_detail':
       return true;
     case 'region':
-      return isRegionIndexed(route.regionName, siteData);
     case 'matrix':
-      return (
-        (siteData.seo?.includeMatrixInSitemap ?? false) &&
-        isRegionIndexed(route.regionName, siteData)
-      );
+      return isRegionIndexed(route.regionName, siteData);
   }
 }
 

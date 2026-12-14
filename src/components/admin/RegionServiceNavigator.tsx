@@ -24,6 +24,7 @@ interface RegionServiceNavigatorProps {
   indexedRegions?: string[];
   services: ServiceItem[];
   onNavigate: (route: PageRoute) => void;
+  onToggleIndexed?: (regionName: string) => void;
 }
 
 export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
@@ -33,6 +34,7 @@ export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
   indexedRegions,
   services,
   onNavigate,
+  onToggleIndexed,
 }) => {
   const [copiedPath, setCopiedPath] = useState(false);
   const [copiedLiveUrl, setCopiedLiveUrl] = useState(false);
@@ -78,9 +80,10 @@ export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
     () =>
       resolveEffectiveRoute(currentRoute, {
         ...INITIAL_SITE_DATA,
+        regions: { ...INITIAL_SITE_DATA.regions, list: regions },
         services: { ...INITIAL_SITE_DATA.services, items: services },
       }),
-    [currentRoute, services]
+    [currentRoute, regions, services]
   );
 
   const selectedRegion =
@@ -281,7 +284,7 @@ export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
               <div
                 role="listbox"
                 aria-label="지역 목록"
-                className="absolute left-0 mt-1.5 w-48 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-[90] overflow-hidden text-left"
+                className="absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-[90] overflow-hidden text-left"
               >
                 <div className="px-2.5 py-1.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-[11px] font-bold">
                   <span className="text-slate-300">지역 이동</span>
@@ -312,35 +315,76 @@ export const RegionServiceNavigator: React.FC<RegionServiceNavigatorProps> = ({
                     const isIndexed = indexedRegionSet.has(region);
                     const isActive = selectedRegion === region;
                     return (
-                      <button
+                      <div
                         key={region}
-                        type="button"
                         role="option"
                         aria-selected={isActive}
-                        onClick={() => handleRegionChange(region)}
-                        className={`w-full px-2.5 py-1.5 text-xs text-left flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
-                          isActive
-                            ? 'bg-blue-600/30 font-extrabold'
-                            : 'hover:bg-slate-800 font-semibold'
+                        className={`w-full px-2.5 py-1 text-xs flex items-center justify-between gap-2 transition-colors ${
+                          isActive ? 'bg-blue-600/30' : 'hover:bg-slate-800'
                         }`}
                       >
-                        <span className="truncate">
-                          <span className={isActive ? 'text-blue-200' : 'text-white'}>
-                            {region}
-                          </span>
-                          <span className="text-slate-500 mx-1">-</span>
+                        <button
+                          type="button"
+                          onClick={() => handleRegionChange(region)}
+                          className={`flex-1 min-w-0 py-0.5 text-left flex items-center gap-1.5 cursor-pointer ${
+                            isActive ? 'font-extrabold text-blue-200' : 'font-semibold text-white'
+                          }`}
+                        >
+                          <span className="truncate">{region}</span>
+                          {isActive && <Check className="w-3.5 h-3.5 text-blue-400 shrink-0" />}
+                        </button>
+
+                        {onToggleIndexed ? (
+                          <div className="shrink-0 inline-flex items-center gap-1.5">
+                            <span
+                              className={`text-[10px] font-bold ${
+                                isIndexed ? 'text-emerald-300/90' : 'text-slate-400'
+                              }`}
+                            >
+                              색인
+                            </span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={isIndexed}
+                              aria-label={`${region} 색인 ${isIndexed ? '허용' : '비허용'} 전환`}
+                              title={
+                                isIndexed
+                                  ? `${region} 색인 ON (클릭 시 OFF · 하위 서비스 페이지 포함)`
+                                  : `${region} 색인 OFF (클릭 시 ON · 하위 서비스 페이지 포함)`
+                              }
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onToggleIndexed(region);
+                              }}
+                              className={`shrink-0 inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 rounded-full border text-[10px] font-extrabold transition-colors cursor-pointer ${
+                                isIndexed
+                                  ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/60 text-emerald-300'
+                                  : 'bg-slate-800 hover:bg-slate-700 border-slate-600 text-slate-400'
+                              }`}
+                            >
+                              <span className="w-5 text-center">{isIndexed ? 'ON' : 'OFF'}</span>
+                              <span
+                                className={`w-6 h-3.5 rounded-full p-0.5 transition-colors flex items-center ${
+                                  isIndexed ? 'bg-emerald-400 justify-end' : 'bg-slate-600 justify-start'
+                                }`}
+                              >
+                                <span className="w-2.5 h-2.5 rounded-full bg-white block" />
+                              </span>
+                            </button>
+                          </div>
+                        ) : (
                           <span
-                            className={
+                            className={`shrink-0 text-[11px] ${
                               isIndexed
                                 ? 'text-emerald-400 font-extrabold'
                                 : 'text-slate-500 font-bold'
-                            }
+                            }`}
                           >
                             {isIndexed ? '색인허용' : '색인비허용'}
                           </span>
-                        </span>
-                        {isActive && <Check className="w-3.5 h-3.5 text-blue-400 shrink-0" />}
-                      </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

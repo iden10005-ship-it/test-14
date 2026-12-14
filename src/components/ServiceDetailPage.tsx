@@ -207,6 +207,15 @@ export const ServiceDetailPage: React.FC<ServiceDetailPageProps> = ({
               </a>
               <a
                 href="#service-quote"
+                onClick={(e) => {
+                  e.preventDefault();
+                  const el = document.getElementById('service-quote');
+                  if (!el) return;
+                  const headerEl = document.querySelector('header');
+                  const headerHeight = headerEl ? headerEl.getBoundingClientRect().height : 88;
+                  const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - headerHeight - 12);
+                  window.scrollTo({ top, behavior: 'smooth' });
+                }}
                 className="justify-center px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition-colors text-center"
               >
                 무료 견적 신청

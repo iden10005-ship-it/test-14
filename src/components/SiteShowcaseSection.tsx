@@ -211,14 +211,10 @@ const ShowcaseMarqueeRow: React.FC<MarqueeRowProps> = ({
         }
       />
 
-      {/* 상단 좌/우 태그 */}
-      <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2 pointer-events-none">
-        <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-blue-600/95 text-white text-[11.5px] font-bold tracking-tight shadow-xs backdrop-blur-[2px] truncate max-w-[46%]">
+      {/* 상단 좌측 태그 */}
+      <div className="absolute inset-x-3 top-3 flex items-center pointer-events-none">
+        <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-blue-600/95 text-white text-[11.5px] font-bold tracking-tight shadow-xs backdrop-blur-[2px] truncate max-w-[70%]">
           {item.tag || '현장 시공'}
-        </span>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-950/75 text-white text-[11.5px] font-semibold tracking-tight backdrop-blur-[2px] truncate max-w-[52%]">
-          <MapPin className="w-3 h-3 text-blue-300 shrink-0" />
-          <span className="truncate">{formatRegionLabel(item.region || '수도권 현장')}</span>
         </span>
       </div>
 
